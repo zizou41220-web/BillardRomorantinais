@@ -62,12 +62,27 @@
 }
 #vie-stats .vs-img img { width: 100%; height: 100%; object-fit: contain; }
 #vie-stats .vs-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#vie-stats .vs-bar-track { height: 16px; background: rgba(255,255,255,.07); border-radius: 999px; overflow: hidden; }
+#vie-stats .vs-bar-track {
+  height: 16px; background: rgba(255,255,255,.07); border-radius: 999px; overflow: hidden;
+  display: flex; align-items: stretch;
+}
 #vie-stats .vs-bar {
-  height: 100%; width: 0; border-radius: 999px;
+  height: 100%; width: 0;
   background: linear-gradient(90deg, var(--accent-gold), #f6d77b);
   transition: width 1s cubic-bezier(.2,.8,.2,1);
 }
+#vie-stats .vs-bar-free {
+  height: 100%; width: 0;
+  background: linear-gradient(90deg, #38bdf8, #0ea5e9);
+  transition: width 1s cubic-bezier(.2,.8,.2,1);
+}
+#vie-stats .vs-legend {
+  display: flex; gap: 1rem; align-items: center; font-size: .8rem; color: var(--text-muted, #94a3b8); flex-wrap: wrap;
+}
+#vie-stats .vs-legend span { display: inline-flex; align-items: center; gap: .35rem; }
+#vie-stats .vs-dot-paid { width: 10px; height: 10px; border-radius: 999px; background: var(--accent-gold); display: inline-block; }
+#vie-stats .vs-dot-free { width: 10px; height: 10px; border-radius: 999px; background: #38bdf8; display: inline-block; }
+#vie-stats .vs-free-tag { color: #38bdf8; font-size: .78rem; font-weight: 700; margin-left: .25rem; }
 #vie-stats .vs-row:nth-child(n+5) .vs-bar { opacity: .75; }
 #vie-stats .vs-qty { text-align: right; min-width: 90px; }
 #vie-stats .vs-qty strong { font-size: 1.15rem; }

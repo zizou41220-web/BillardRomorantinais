@@ -48,7 +48,7 @@
 
   function aggregate(from, to, cat) {
     const items = {};
-    let qty = 0, revenue = 0;
+    let qty = 0, paidQty = 0, freeQty = 0, revenue = 0;
     allRows.forEach(function (r) {
       const t = new Date(r.created_at);
       if (from && (t < from || t >= to)) return;
@@ -56,15 +56,23 @@
       if (cat !== 'all' && catOf(d) !== cat) return;
       const q = r.quantity || 1;
       const price = (r.price_at_time !== null && r.price_at_time !== undefined) ? r.price_at_time : ((d && d.price) || 0);
+      const isFree = Number(price) <= 0;
       const key = d ? (d.id + '') : 'inconnu';
-      if (!items[key]) items[key] = { name: d ? d.name : 'Article supprimé', img: d ? d.image_url : null, qty: 0, revenue: 0 };
+      if (!items[key]) items[key] = { name: d ? d.name : 'Article supprimé', img: d ? d.image_url : null, qty: 0, paidQty: 0, freeQty: 0, revenue: 0 };
       items[key].qty += q;
+      if (isFree) {
+        items[key].freeQty += q;
+        freeQty += q;
+      } else {
+        items[key].paidQty += q;
+        paidQty += q;
+      }
       items[key].revenue += price * q;
       qty += q;
       revenue += price * q;
     });
     const list = Object.keys(items).map(function (k) { return items[k]; }).sort(function (a, b) { return b.qty - a.qty; });
-    return { qty: qty, revenue: revenue, list: list };
+    return { qty: qty, paidQty: paidQty, freeQty: freeQty, revenue: revenue, list: list };
   }
 
   function variation(cur, prev) {
@@ -126,27 +134,37 @@
 
     html += '<div class="vs-kpis">' +
       '<div class="vs-kpi"><div class="vs-label">Consommations</div><div class="vs-value">' + cur.qty + '</div><div class="vs-sub">' +
+        (cur.freeQty > 0 ? (cur.paidQty + ' payantes · <span style="color:#38bdf8;">' + cur.freeQty + ' offertes</span><br>') : '') +
         (prev ? variation(cur.qty, prev.qty) + ' ' + rng.cmp : 'articles servis') + '</div></div>' +
       '<div class="vs-kpi"><div class="vs-label">Chiffre d\'affaires</div><div class="vs-value">' + eur(cur.revenue) + '</div><div class="vs-sub">' +
         (prev ? variation(cur.revenue, prev.revenue) + ' ' + rng.cmp : 'montant des ventes') + '</div></div>' +
       '<div class="vs-kpi"><div class="vs-label">Article n°1</div><div class="vs-top-name">' +
         (top ? '<span class="vs-img" style="width:38px;height:38px;">' + (top.img ? '<img src="' + String(top.img).replace(/"/g, '&quot;') + '" alt="">' : '🥤') + '</span><span id="vs-top-name"></span>' : '—') +
-        '</div><div class="vs-sub">' + (top ? top.qty + ' vendus · ' + eur(top.revenue) : 'Aucune vente') + '</div></div>' +
+        '</div><div class="vs-sub">' + (top ? (top.paidQty + ' vendus' + (top.freeQty > 0 ? ' + ' + top.freeQty + ' offert' + (top.freeQty > 1 ? 's' : '') : '') + ' · ' + eur(top.revenue)) : 'Aucune vente') + '</div></div>' +
       '<div class="vs-kpi"><div class="vs-label">Articles différents</div><div class="vs-value">' + cur.list.length + '</div><div class="vs-sub">vendus sur la période</div></div>' +
       '</div>';
 
-    html += '<div class="vs-rank-title"><span>Classement des articles les plus vendus</span></div>';
+    html += '<div class="vs-rank-title"><span>Classement des articles les plus consommés</span>' +
+      '<div class="vs-legend"><span><i class="vs-dot-paid"></i> Payant / Ardoise</span><span><i class="vs-dot-free"></i> Gratuit / Offert</span></div></div>';
     if (!shown.length) {
       html += '<div class="vs-empty">Aucune consommation sur cette période.</div>';
     } else {
       html += shown.map(function (it, i) {
         const img = it.img ? '<img src="' + String(it.img).replace(/"/g, '&quot;') + '" alt="">' : '🥤';
+        const paidW = it.paidQty > 0 ? Math.max(2, Math.round(it.paidQty / max * 100)) : 0;
+        const freeW = it.freeQty > 0 ? Math.max(2, Math.round(it.freeQty / max * 100)) : 0;
+        const qtyLabel = it.freeQty > 0
+          ? '<strong>' + it.paidQty + '</strong><span class="vs-free-tag">+' + it.freeQty + ' off.</span>'
+          : '<strong>' + it.qty + '</strong>';
         return '<div class="vs-row" style="--i:' + i + '">' +
           '<div class="vs-pos">' + (medal[i] || (i + 1)) + '</div>' +
           '<div class="vs-img">' + img + '</div>' +
           '<div class="vs-name" data-i="' + i + '"></div>' +
-          '<div class="vs-bar-track"><div class="vs-bar" data-w="' + Math.max(3, Math.round(it.qty / max * 100)) + '"></div></div>' +
-          '<div class="vs-qty"><strong>' + it.qty + '</strong><small>' + eur(it.revenue) + '</small></div>' +
+          '<div class="vs-bar-track" title="' + it.paidQty + ' payant(s) · ' + it.freeQty + ' gratuit(s) / offert(s)">' +
+            '<div class="vs-bar" data-w="' + paidW + '"></div>' +
+            '<div class="vs-bar-free" data-w="' + freeW + '"></div>' +
+          '</div>' +
+          '<div class="vs-qty">' + qtyLabel + '<small>' + eur(it.revenue) + '</small></div>' +
           '</div>';
       }).join('');
       if (cur.list.length > 10) {
@@ -164,7 +182,7 @@
     // Animation des barres
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
-        root.querySelectorAll('.vs-bar').forEach(function (b) { b.style.width = b.dataset.w + '%'; });
+        root.querySelectorAll('.vs-bar, .vs-bar-free').forEach(function (b) { b.style.width = b.dataset.w + '%'; });
       });
     });
 
