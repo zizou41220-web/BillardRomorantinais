@@ -3904,3 +3904,116 @@ body.mode-cartesien .status-pill {
   border-color: var(--accent-gold);
   color: var(--accent-gold);
 }
+
+/* ==========================================================================
+   4 & 5. FINITION MOBILE "VRAIE APPLI" + FINITION CAISSE BAR (Couleurs Club)
+   ========================================================================== */
+
+/* 4. Barre de navigation mobile flottante façon app native */
+@media (max-width: 1024px) {
+  #mobile-nav-bar {
+    bottom: max(10px, env(safe-area-inset-bottom, 10px));
+    left: 12px;
+    right: 12px;
+    border-radius: 18px;
+    background: rgba(10, 28, 50, 0.88);
+    border: 1px solid rgba(229, 179, 65, 0.28);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    padding: 0.35rem 0.5rem;
+  }
+  .mobile-nav-item {
+    min-height: 50px;
+    padding: 0.35rem 0.65rem;
+  }
+  .mobile-nav-item.active {
+    color: var(--accent-gold);
+    background: rgba(229, 179, 65, 0.14);
+  }
+  .mobile-nav-item.active span {
+    color: var(--accent-gold);
+  }
+  .mobile-nav-item.active::after {
+    background: var(--accent-gold);
+    box-shadow: 0 0 8px var(--accent-gold);
+  }
+  .main-content {
+    padding-bottom: 92px;
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-tabs {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 0.5rem !important;
+    padding-bottom: 0.6rem !important;
+  }
+  .admin-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .admin-tabs .btn-tab {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .caisse-secondary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 5. Finition visuelle Caisse Bar */
+.caisse-member-card.active:not(.caisse-member-free):not(.caisse-member-direct):not(.caisse-member-visitor) {
+  transform: translateY(-1px);
+  box-shadow: inset 3px 0 0 var(--accent-gold), 0 6px 18px rgba(229, 179, 65, 0.16);
+}
+
+.caisse-product-tile.in-cart {
+  background: rgba(229, 179, 65, 0.1);
+  border-color: rgba(229, 179, 65, 0.7);
+  box-shadow: 0 6px 18px rgba(229, 179, 65, 0.14);
+}
+
+.caisse-total-row {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(229, 179, 65, 0.25);
+  border-radius: 12px;
+  padding: 0.65rem 0.9rem;
+}
+
+#caisse-total-amount {
+  font-size: 1.6rem !important;
+  letter-spacing: -0.02em;
+  text-shadow: 0 2px 10px rgba(229, 179, 65, 0.25);
+}
+
+/* Distinction subtile des 3 moyens d'encaissement */
+#caisse-secondary-pay-btns .caisse-btn-secondary:nth-child(1) {
+  border-color: rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.08);
+}
+#caisse-secondary-pay-btns .caisse-btn-secondary:nth-child(1):hover {
+  border-color: #34d399;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.18);
+}
+
+#caisse-secondary-pay-btns .caisse-btn-secondary:nth-child(2) {
+  border-color: rgba(96, 165, 250, 0.35);
+  background: rgba(59, 130, 246, 0.08);
+}
+#caisse-secondary-pay-btns .caisse-btn-secondary:nth-child(2):hover {
+  border-color: #60a5fa;
+  color: #60a5fa;
+  background: rgba(59, 130, 246, 0.18);
+}
+
+#caisse-secondary-pay-btns .caisse-btn-secondary:nth-child(3) {
+  border-color: rgba(229, 179, 65, 0.38);
+  background: rgba(229, 179, 65, 0.08);
+}
+#caisse-secondary-pay-btns .caisse-btn-secondary:nth-child(3):hover {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+  background: rgba(229, 179, 65, 0.18);
+}
