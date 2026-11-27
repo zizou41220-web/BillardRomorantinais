@@ -3439,21 +3439,22 @@ body.mode-cartesien .status-pill {
   min-width: 0;
 }
 .caisse-member-name {
-  font-size: 0.9rem;
+  font-size: 0.82rem;
+  line-height: 1.25;
   font-weight: 600;
   color: var(--text-main);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  word-break: break-word;
+  overflow: visible;
 }
 .caisse-member-sub {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: var(--text-muted);
 }
 .caisse-member-solde-tag {
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 700;
-  padding: 3px 8px;
+  padding: 2px 6px;
   border-radius: 6px;
   white-space: nowrap;
 }
