@@ -1080,7 +1080,7 @@
                   </button>
                 </div>
 
-                <!-- Solde du membre sélectionné -->
+                <!-- Solde du membre sélectionné avec bouton Créditer / Solder Ardoise -->
                 <div id="caisse-member-solde-box" class="caisse-solde-box hidden">
                   <div
                     style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
@@ -1091,6 +1091,10 @@
                       <div id="caisse-current-solde" style="font-weight:700; font-size:1.05rem; margin-top:1px;">0,00 €
                       </div>
                     </div>
+                    <button id="caisse-btn-credit-recharge" class="caisse-btn-action-sm caisse-btn-credit"
+                      onclick="openCaisseRechargeModal()" title="Créditer le compte ou solder l'ardoise">
+                      <i data-lucide="wallet" style="width:13px; height:13px;"></i> Créditer / Solder Ardoise
+                    </button>
                   </div>
                 </div>
 
