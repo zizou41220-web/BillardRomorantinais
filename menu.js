@@ -375,8 +375,7 @@
 
     html += `
       <div style="text-align:center; margin-top:2rem; padding-top:1rem; border-top:1px solid var(--border); font-size:0.82rem; color:var(--text-muted);">
-        Pour commander, adressez-vous au comptoir du bar.<br>
-        <a href="${esc(window.location.pathname)}" style="color:var(--accent-gold); text-decoration:none; display:inline-block; margin-top:0.5rem;">🔐 Accès membre / Connexion</a>
+        Pour commander, adressez-vous au comptoir du bar.
       </div>
     </div>`;
 
