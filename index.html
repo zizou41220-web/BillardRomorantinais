@@ -235,7 +235,7 @@
           <i data-lucide="log-out" style="width: 14px; height: 14px;"></i> Se déconnecter
         </button>
         <div style="text-align: center; margin-top: 1rem; font-size: 0.75rem; color: rgba(255, 255, 255, 0.3);">
-          v2.8.6
+          v2.8.9
         </div>
       </div>
     </nav>
@@ -1098,14 +1098,18 @@
                   </div>
                 </div>
 
-                <!-- Encadré Retrait de stock sans paiement (Gratuit) avec Commentaire obligatoire -->
+                <!-- Encadré Retrait de stock (Gratuit / Payé partiel ou total) avec Commentaire obligatoire -->
                 <div id="caisse-free-box" class="caisse-solde-box caisse-free-notice hidden">
                   <div class="caisse-free-notice-title">
-                    <i data-lucide="package-minus" style="width: 14px; height: 14px;"></i> Retrait de stock sans
-                    paiement (0,00 €)
+                    <i data-lucide="package-minus" style="width: 14px; height: 14px;"></i> Sortie de stock (Offert ou Payé)
                   </div>
                   <input type="text" id="caisse-free-comment" class="caisse-free-input"
                     placeholder="Motif obligatoire (ex : Tournoi, Réunion, Bénévoles...)">
+                  <label style="display:flex; align-items:center; gap:0.5rem; margin-top:0.55rem; font-size:0.82rem; font-weight:600; color:#e2e8f0; cursor:pointer;">
+                    <input type="checkbox" id="caisse-free-select-all" onchange="toggleAllCaisseFreePaid(this.checked)"
+                      style="width:16px; height:16px; accent-color:var(--accent-gold);">
+                    <span>Tout passer en Payé (au lieu d'Offert)</span>
+                  </label>
                 </div>
 
                 <!-- Lignes du ticket -->
@@ -1997,10 +2001,10 @@
     src="https://connect.facebook.net/fr_FR/sdk.js#xfbml=1&version=v17.0"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="tournaments.js?v=2.4.8" defer></script>
-  <script src="app.js?v=2.9.45" defer></script>
+  <script src="app.js?v=2.9.48" defer></script>
   <script src="vie.js?v=1.4" defer></script>
   <script src="stats.js?v=1.5" defer></script>
-  <script src="menu.js?v=1.6" defer></script>
+  <script src="menu.js?v=1.7" defer></script>
   <script>
     // Initialisation des icônes Lucide
     lucide.createIcons();

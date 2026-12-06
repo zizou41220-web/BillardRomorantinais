@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bcr-cache-v51';
+const CACHE_NAME = 'bcr-cache-v52';
 const urlsToCache = [
   './',
   './index.html',

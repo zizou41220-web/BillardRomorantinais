@@ -58,7 +58,7 @@
 
       if (!drinksRes.error && drinksRes.data) {
         menuDrinks = drinksRes.data.filter(d => {
-          if (d.archived) return false;
+          if (d.visible === false || d.archived) return false;
           const n = (d.name || '').toLowerCase();
           if (n.includes('adhésion') || n.includes('adhesion') || n.includes('abonnement')) return false;
           return catOf(d) !== 'billard';

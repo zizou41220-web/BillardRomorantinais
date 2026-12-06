@@ -2303,7 +2303,7 @@ function renderCaisseProducts() {
 
   const currentDrinks = (typeof drinks !== 'undefined' && drinks && drinks.length > 0) ? drinks : (window.drinks || []);
   const filtered = currentDrinks.filter(d => {
-    if (d.archived) return false;
+    if (d.visible === false || d.archived) return false;
     const cat = typeof getItemCategory === 'function' ? getItemCategory(d) : 'bar';
     return cat === caisseActiveCategory;
   });
@@ -2372,12 +2372,28 @@ function addCaisseProduct(drinkId) {
   if (caisseCart.has(drinkId)) {
     caisseCart.get(drinkId).qty += 1;
   } else {
-    caisseCart.set(drinkId, { drink, qty: 1 });
+    caisseCart.set(drinkId, { drink, qty: 1, isPaid: false });
   }
 
   renderCaisseProducts();
   updateCaisseTicketUI();
 }
+
+function toggleCaisseFreeItemPaid(drinkId, isPaid) {
+  const item = caisseCart.get(drinkId);
+  if (!item) return;
+  item.isPaid = !!isPaid;
+  updateCaisseTicketUI();
+}
+
+function toggleAllCaisseFreePaid(isPaid) {
+  caisseCart.forEach(item => {
+    item.isPaid = !!isPaid;
+  });
+  updateCaisseTicketUI();
+}
+window.toggleCaisseFreeItemPaid = toggleCaisseFreeItemPaid;
+window.toggleAllCaisseFreePaid = toggleAllCaisseFreePaid;
 
 function changeCaisseQty(drinkId, delta) {
   if (!caisseCart.has(drinkId)) return;
@@ -2514,16 +2530,23 @@ function updateCaisseTicketUI() {
     if (btnArdoise) btnArdoise.disabled = false;
     let rowsHtml = '';
     caisseCart.forEach((item, id) => {
-      const unitPrice = caisseIsFreeMode ? 0 : (item.drink.price || 0);
+      const unitPrice = (caisseIsFreeMode && !item.isPaid) ? 0 : (item.drink.price || 0);
       const lineTotal = unitPrice * item.qty;
       total += lineTotal;
       const subText = caisseIsFreeMode
-        ? `<span style="color:#94a3b8;">Offert (0,00 €)</span>`
+        ? (item.isPaid
+            ? `<span style="color:var(--accent-gold); font-weight:600;">Payé (${(item.drink.price || 0).toFixed(2).replace('.', ',')} € / u)</span>`
+            : `<span style="color:#94a3b8;">Offert (0,00 €)</span>`)
         : `${(item.drink.price || 0).toFixed(2).replace('.', ',')} € / u`;
+      const freeToggleHtml = caisseIsFreeMode
+        ? `<label style="display:inline-flex; align-items:center; gap:4px; margin-left:6px; font-size:0.75rem; font-weight:700; color:${item.isPaid ? 'var(--accent-gold)' : '#94a3b8'}; cursor:pointer; user-select:none;" title="Cocher pour passer cet article en payé">
+             <input type="checkbox" ${item.isPaid ? 'checked' : ''} onchange="toggleCaisseFreeItemPaid(${id}, this.checked)" style="width:14px; height:14px; accent-color:var(--accent-gold);"> Payé
+           </label>`
+        : '';
       rowsHtml += `
         <div class="caisse-ticket-row">
           <div>
-            <div class="caisse-ticket-row-title">${item.drink.name}</div>
+            <div class="caisse-ticket-row-title">${item.drink.name}${freeToggleHtml}</div>
             <div class="caisse-ticket-row-sub">${subText}</div>
           </div>
           <div class="caisse-ticket-row-controls">
@@ -2539,6 +2562,23 @@ function updateCaisseTicketUI() {
   }
 
   if (totalEl) totalEl.textContent = `${total.toFixed(2).replace('.', ',')} €`;
+
+  if (caisseIsFreeMode) {
+    const selectAllCb = document.getElementById('caisse-free-select-all');
+    if (selectAllCb) {
+      const itemsArr = Array.from(caisseCart.values());
+      selectAllCb.checked = itemsArr.length > 0 && itemsArr.every(it => it.isPaid);
+    }
+    if (total > 0) {
+      if (btnArdoise) btnArdoise.style.display = 'none';
+      if (secondaryPayBtns) secondaryPayBtns.style.display = 'grid';
+    } else {
+      if (btnArdoise) btnArdoise.style.display = 'flex';
+      if (secondaryPayBtns) secondaryPayBtns.style.display = 'none';
+    }
+  } else {
+    if (btnArdoise) btnArdoise.style.display = 'flex';
+  }
 
   if (caisseSelectedVisitor && projectedRow && projectedEl && total > 0) {
     projectedRow.classList.remove('hidden');
@@ -2713,17 +2753,22 @@ async function submitCaisseOrder(paymentMode = 'auto') {
   const selectedItems = [];
   let totalOrderAmount = 0;
   caisseCart.forEach((item, id) => {
-    const unitPrice = caisseIsFreeMode ? 0 : (item.drink.price || 0);
+    const unitPrice = (caisseIsFreeMode && !item.isPaid) ? 0 : (item.drink.price || 0);
     totalOrderAmount += unitPrice * item.qty;
     selectedItems.push({
       drink_id: id,
       quantity: item.qty,
       price_at_time: unitPrice,
-      name: item.drink.name
+      name: item.drink.name,
+      isPaid: !!item.isPaid
     });
   });
 
-  const itemsSummary = selectedItems.map(i => `- ${i.quantity}x ${i.name}`).join('\n');
+  const itemsSummary = selectedItems.map(i =>
+    caisseIsFreeMode
+      ? `- ${i.quantity}x ${i.name} (${i.price_at_time > 0 ? (i.price_at_time * i.quantity).toFixed(2).replace('.', ',') + ' € Payé' : 'Offert'})`
+      : `- ${i.quantity}x ${i.name}`
+  ).join('\n');
   const totalFormatted = totalOrderAmount.toFixed(2).replace('.', ',');
   const existingFormatted = existingBalance.toFixed(2).replace('.', ',');
   const combinedTotal = Math.round((totalOrderAmount + existingBalance) * 100) / 100;
@@ -2782,7 +2827,12 @@ async function submitCaisseOrder(paymentMode = 'auto') {
   let confirmMessage = '';
 
   if (caisseIsFreeMode) {
-    confirmMessage = `Confirmez-vous cette sortie de stock gratuite (0,00 €) ?\nMotif : ${freeCommentValue}${articlesNote}`;
+    if (totalOrderAmount > 0) {
+      const modeLabel = paymentMode === 'cash' ? 'Espèces' : (paymentMode === 'transfer' ? 'Virement' : 'Carte bancaire');
+      confirmMessage = `Confirmez-vous cette sortie de stock avec encaissement en ${modeLabel} de ${totalFormatted} € ?\nMotif : ${freeCommentValue}${articlesNote}`;
+    } else {
+      confirmMessage = `Confirmez-vous cette sortie de stock gratuite (0,00 €) ?\nMotif : ${freeCommentValue}${articlesNote}`;
+    }
   } else if (caisseIsVisitorMode && caisseSelectedVisitor) {
     const vName = caisseSelectedVisitor.full_name;
     if (paymentMode === 'cash') {
@@ -2817,14 +2867,17 @@ async function submitCaisseOrder(paymentMode = 'auto') {
 
   try {
     if (caisseIsFreeMode) {
+      const modeLabel = paymentMode === 'cash' ? 'Espèces' : (paymentMode === 'transfer' ? 'Virement' : (paymentMode === 'card' ? 'CB' : 'Direct'));
       const itemsToInsert = selectedItems.map(item => ({
         drink_id: item.drink_id,
         quantity: item.quantity,
-        price_at_time: 0,
+        price_at_time: item.price_at_time,
         member_id: currentUser.id,
         is_paid: true,
         paid_at: new Date().toISOString(),
-        paid_by_name: `${adminName} (Buvette : ${freeCommentValue})`,
+        paid_by_name: item.price_at_time > 0
+          ? `${adminName} (Buvette : ${freeCommentValue} - ${modeLabel})`
+          : `${adminName} (Buvette : ${freeCommentValue})`,
         recorded_by_name: `${adminName} (Admin)`
       }));
 
@@ -3538,7 +3591,7 @@ function renderManagementUI() {
   };
 
   if (drinks) {
-    const visibleDrinks = drinks.filter(d => !d.archived && !isMembership(d));
+    const visibleDrinks = drinks.filter(d => d.visible !== false && !d.archived && !isMembership(d));
     const barDrinks = visibleDrinks.filter(d => getItemCategory(d) !== 'billard');
     const billiardDrinks = visibleDrinks.filter(d => getItemCategory(d) === 'billard');
 
@@ -4059,7 +4112,7 @@ async function loadAdminData() {
   const dBody = document.getElementById('admin-drink-list');
   if (dBody) {
     dBody.innerHTML = '';
-    drinks.forEach(d => {
+    drinks.filter(d => d.visible !== false).forEach(d => {
       const row = document.createElement('tr');
       const safeName = (d.name || '').replace(/'/g, "\\'");
       const defaultIcon = getItemCategory(d) === 'billard' ? 'circle-dot' : 'glass-water';
@@ -4574,9 +4627,9 @@ document.getElementById('export-stock-csv-btn')?.addEventListener('click', async
     if (drinksErr) throw drinksErr;
     if (movErr) console.warn("Erreur chargement historiques stocks (table peut-être manquante)", movErr);
 
-    // 1. Stock Actuel
+    // 1. Stock Actuel (uniquement les articles visibles)
     const stocksDataArray = [["Boisson", "Stock Actuel", "Seuil Alerte"]];
-    drinksData?.forEach(d => {
+    drinksData?.filter(d => d.visible !== false).forEach(d => {
       stocksDataArray.push([d.name, d.stock || 0, d.alert_threshold || 0]);
     });
     const ws_stocks = XLSX.utils.aoa_to_sheet(stocksDataArray);
@@ -4598,10 +4651,18 @@ document.getElementById('export-stock-csv-btn')?.addEventListener('click', async
     }
     const ws_mov = XLSX.utils.aoa_to_sheet(movDataArray);
 
-    // 3. Historique Consommations (avec Audit Admin 'recorded_by_name')
-    const consDataArray = [["Date", "Membre", "Email", "Boisson", "Quantité", "Prix Unitaire", "Total", "Payé", "Date d'encaissement", "Encaissé par", "Servi / Enregistré par (Admin)"]];
+    // 3. Historique Consommations (avec Date/Heure de conso et Date/Heure de paiement séparées)
+    const fmtDate = iso => iso ? new Date(iso).toLocaleDateString('fr-FR') : '';
+    const fmtTime = iso => iso ? new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+
+    const consDataArray = [[
+      "Date Conso", "Heure Conso", "Membre / Visiteur", "Email", "Article",
+      "Quantité", "Prix Unitaire (€)", "Total (€)", "Statut",
+      "Date Paiement", "Heure Paiement", "Encaissé par / Mode", "Servi / Enregistré par (Admin)"
+    ]];
     consData?.forEach(c => {
-      const date = new Date(c.created_at).toLocaleString('fr-FR');
+      const dateConso = fmtDate(c.created_at);
+      const heureConso = fmtTime(c.created_at);
       const member = c.profiles
         ? c.profiles.full_name
         : (c.visitors ? `${c.visitors.full_name} (Visiteur)` : "Inconnu");
@@ -4611,40 +4672,90 @@ document.getElementById('export-stock-csv-btn')?.addEventListener('click', async
       const price = c.price_at_time || 0;
       const total = qty * price;
 
-      let paid = "Non";
+      let paid = "Non (Ardoise)";
       if (price === 0) {
-        paid = "Gratuite";
+        paid = "Gratuite / Offert";
       } else if (c.is_paid) {
-        paid = "Oui";
+        paid = "Payé";
       }
 
-      const dateEncaissement = c.paid_at ? new Date(c.paid_at).toLocaleString('fr-FR') : (c.is_paid && price > 0 ? "Inconnue" : "");
+      const datePaiement = c.paid_at ? fmtDate(c.paid_at) : (c.is_paid && price > 0 ? "Inconnue" : "");
+      const heurePaiement = c.paid_at ? fmtTime(c.paid_at) : (c.is_paid && price > 0 ? "Inconnue" : "");
       const encaissePar = c.paid_by_name || (c.is_paid && price > 0 ? "Inconnu" : "");
       const serviPar = c.recorded_by_name || (c.is_paid && c.paid_by_name?.includes('Buvette') ? "Admin (Buvette)" : "Membre (smartphone)");
 
-      consDataArray.push([date, member, email, drink, qty, price, total, paid, dateEncaissement, encaissePar, serviPar]);
+      consDataArray.push([
+        dateConso, heureConso, member, email, drink,
+        qty, Number(price).toFixed(2), Number(total).toFixed(2), paid,
+        datePaiement, heurePaiement, encaissePar, serviPar
+      ]);
     });
     const ws_cons = XLSX.utils.aoa_to_sheet(consDataArray);
 
-    // 4. Rechargements Crédits (Audit complet)
-    const creditDataArray = [["Date", "Membre", "Email", "Montant Rechargé (€)", "Moyen de Règlement", "Commentaire / Réf", "Rechargé par (Admin)"]];
+    // 4. Rechargements Crédits (Audit complet avec détail des ardoises remboursées)
+    const creditDataArray = [[
+      "Date", "Heure", "Membre", "Email", "Montant Versé (€)", "Moyen de Règlement",
+      "Ardoise Remboursée (€)", "Surplus Crédit (€)", "Ardoises Remboursées (Détail)",
+      "Commentaire / Réf", "Rechargé par (Admin)"
+    ]];
     if (creditTxData.length > 0) {
       creditTxData.forEach(tx => {
-        const date = new Date(tx.created_at).toLocaleString('fr-FR');
+        const dateTx = fmtDate(tx.created_at);
+        const heureTx = fmtTime(tx.created_at);
         const member = tx.profiles ? tx.profiles.full_name : "Inconnu";
         const email = tx.profiles ? tx.profiles.email : "";
+        const totalVers = parseFloat(tx.amount || 0);
+
+        // Rapprochement avec les consommations soldées au même moment par cette recharge
+        const txMs = new Date(tx.created_at).getTime();
+        const matchedCons = (consData || []).filter(c =>
+          c.member_id === tx.member_id &&
+          c.is_paid &&
+          c.paid_at &&
+          (c.paid_by_name || '').includes('Recharge') &&
+          Math.abs(new Date(c.paid_at).getTime() - txMs) <= 15000
+        );
+
+        let ardoiseRemb = 0;
+        let detailArdoises = '';
+        let userNote = tx.note || '';
+
+        if (matchedCons.length > 0) {
+          ardoiseRemb = matchedCons.reduce((s, c) => s + ((c.price_at_time || 0) * (c.quantity || 1)), 0);
+          detailArdoises = matchedCons.map(c => {
+            const q = c.quantity || 1;
+            const dName = c.drinks?.name || 'Article';
+            const dTot = ((c.price_at_time || 0) * q).toFixed(2);
+            const dDate = fmtDate(c.created_at);
+            return `${q}x ${dName} (${dTot} € du ${dDate})`;
+          }).join(' | ');
+        } else if (userNote.includes('[Ardoises soldées :')) {
+          const m = userNote.match(/\[Ardoises soldées\s*:\s*([\d.,]+)\s*€\s*\|\s*Détail\s*:\s*([^\]]+)\]/);
+          if (m) {
+            ardoiseRemb = parseFloat(m[1].replace(',', '.')) || 0;
+            detailArdoises = m[2].trim();
+            userNote = userNote.replace(m[0], '').replace(/\s*—\s*$/, '').trim();
+          }
+        }
+
+        const surplusCredit = Math.max(0, totalVers - ardoiseRemb);
+
         creditDataArray.push([
-          date,
+          dateTx,
+          heureTx,
           member,
           email,
-          parseFloat(tx.amount || 0).toFixed(2),
+          totalVers.toFixed(2),
           tx.payment_method || "Espèces",
-          tx.note || "",
+          ardoiseRemb > 0 ? ardoiseRemb.toFixed(2) : "0.00",
+          totalVers >= 0 ? surplusCredit.toFixed(2) : "0.00",
+          detailArdoises || (totalVers > 0 ? "Aucune ardoise (100% crédit)" : "Ajustement"),
+          userNote,
           tx.created_by_name || "Admin"
         ]);
       });
     } else {
-      creditDataArray.push(["(Aucun rechargement enregistré)", "", "", "", "", "", ""]);
+      creditDataArray.push(["(Aucun rechargement enregistré)", "", "", "", "", "", "", "", "", "", ""]);
     }
     const ws_credits = XLSX.utils.aoa_to_sheet(creditDataArray);
 
@@ -4665,6 +4776,19 @@ document.getElementById('export-stock-csv-btn')?.addEventListener('click', async
       ]);
     });
     const ws_summary = XLSX.utils.aoa_to_sheet(summaryDataArray);
+
+    const fitCols = rows => {
+      if (!rows || !rows.length) return [];
+      return rows[0].map((_, colIdx) => {
+        const maxLen = rows.reduce((m, r) => Math.max(m, String(r[colIdx] ?? '').length), 10);
+        return { wch: Math.min(maxLen + 3, 55) };
+      });
+    };
+    ws_stocks['!cols'] = fitCols(stocksDataArray);
+    ws_mov['!cols'] = fitCols(movDataArray);
+    ws_cons['!cols'] = fitCols(consDataArray);
+    ws_credits['!cols'] = fitCols(creditDataArray);
+    ws_summary['!cols'] = fitCols(summaryDataArray);
 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws_stocks, "État des Stocks");
@@ -4827,11 +4951,14 @@ if (btnSubmitCredit) {
     try {
       const memberId = activeCreditMember.id;
       let amountToApply = amountVal;
+      const txTimestamp = new Date().toISOString();
+      const settledDetails = [];
+      let totalArdoiseSettled = 0;
 
       // 1. Apurement des ardoises en attente si existantes
       const { data: unpaidList } = await supabaseClient
         .from('consumptions')
-        .select('*')
+        .select('*, drinks(name)')
         .eq('member_id', memberId)
         .eq('is_paid', false)
         .order('created_at', { ascending: true });
@@ -4840,21 +4967,27 @@ if (btnSubmitCredit) {
         let runningRemaining = amountToApply;
 
         for (const c of unpaidList) {
-          const cost = c.price_at_time * (c.quantity || 1);
-          if (runningRemaining >= cost) {
-            runningRemaining -= cost;
+          const cost = Math.round((c.price_at_time * (c.quantity || 1)) * 100) / 100;
+          const itemName = c.drinks?.name || 'Article';
+          const itemDate = new Date(c.created_at).toLocaleDateString('fr-FR');
+          if (runningRemaining >= cost - 0.001) {
+            runningRemaining = Math.max(0, Math.round((runningRemaining - cost) * 100) / 100);
+            totalArdoiseSettled += cost;
+            settledDetails.push(`${c.quantity || 1}x ${itemName} (${cost.toFixed(2)} € du ${itemDate})`);
             await supabaseClient
               .from('consumptions')
               .update({
                 is_paid: true,
-                paid_at: new Date().toISOString(),
+                paid_at: txTimestamp,
                 paid_by_name: `Règlement Recharge (${paymentMethod} - ${adminName})`
               })
               .eq('id', c.id);
-          } else if (runningRemaining > 0) {
-            const partialPaid = runningRemaining;
-            const unpaidRest = cost - runningRemaining;
+          } else if (runningRemaining > 0.001) {
+            const partialPaid = Math.round(runningRemaining * 100) / 100;
+            const unpaidRest = Math.round((cost - runningRemaining) * 100) / 100;
             runningRemaining = 0;
+            totalArdoiseSettled += partialPaid;
+            settledDetails.push(`${c.quantity || 1}x ${itemName} (partiel ${partialPaid.toFixed(2)} € sur ${cost.toFixed(2)} € du ${itemDate})`);
 
             await supabaseClient
               .from('consumptions')
@@ -4869,7 +5002,7 @@ if (btnSubmitCredit) {
                 price_at_time: partialPaid,
                 quantity: 1,
                 is_paid: true,
-                paid_at: new Date().toISOString(),
+                paid_at: txTimestamp,
                 paid_by_name: `Règlement partiel Recharge (${paymentMethod} - ${adminName})`,
                 recorded_by_name: c.recorded_by_name || `${adminName} (Admin)`
               });
@@ -4890,7 +5023,12 @@ if (btnSubmitCredit) {
 
       if (profErr) throw profErr;
 
-      // 3. Enregistrement dans la table d'audit credit_transactions
+      // 3. Enregistrement dans la table d'audit credit_transactions (avec détail des ardoises remboursées)
+      const ardoiseAudit = settledDetails.length > 0
+        ? `[Ardoises soldées : ${totalArdoiseSettled.toFixed(2)} € | Détail : ${settledDetails.join(', ')}]`
+        : '';
+      const fullNote = [noteVal, ardoiseAudit].filter(Boolean).join(' — ');
+
       try {
         await supabaseClient
           .from('credit_transactions')
@@ -4898,8 +5036,9 @@ if (btnSubmitCredit) {
             member_id: memberId,
             amount: amountVal,
             payment_method: paymentMethod,
-            note: noteVal || null,
-            created_by_name: `${adminName} (Admin)`
+            note: fullNote || null,
+            created_by_name: `${adminName} (Admin)`,
+            created_at: txTimestamp
           });
       } catch (txErr) {
         console.warn("Table credit_transactions non encore créée :", txErr);
@@ -5566,10 +5705,25 @@ document.getElementById('save-drink-btn')?.addEventListener('click', async () =>
 });
 
 async function deleteDrink(id) {
-  if (!confirm("Supprimer cette boisson ?")) return;
-  const { error } = await supabaseClient.from('drinks').delete().eq('id', id);
-  if (error) alert("Erreur: " + error.message);
-  else {
+  const drink = (drinks || []).find(d => String(d.id) === String(id));
+  const name = drink ? drink.name : 'cet article';
+  if (!confirm(`Masquer et retirer "${name}" de la liste ?\n\nL'article sera rendu invisible dans l'application (visible = false), mais conservé en base pour que vos bilans CSV et statistiques gardent toujours son nom.`)) return;
+
+  show('loading');
+  const { error } = await supabaseClient
+    .from('drinks')
+    .update({ visible: false, archived: true })
+    .eq('id', id);
+  hide('loading');
+
+  if (error) {
+    alert("Erreur: " + error.message + "\n\nVérifiez que le script setup_drinks_visible.sql a bien été exécuté sur Supabase.");
+  } else {
+    if (drink) {
+      drink.visible = false;
+      drink.archived = true;
+    }
+    alert(`✅ "${name}" retiré de l'affichage (historique CSV conservé) !`);
     loadAppData();
     loadAdminData();
   }
