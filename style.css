@@ -4021,3 +4021,11 @@ body.mode-cartesien .status-pill {
   color: #ffffff;
   background: rgba(229, 179, 65, 0.42);
 }
+
+/* Grisage et blocage des membres en mode Sortie de Stock / Offert */
+.caisse-members-disabled {
+  opacity: 0.35;
+  filter: grayscale(100%);
+  pointer-events: none;
+  user-select: none;
+}

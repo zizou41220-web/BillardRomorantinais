@@ -1766,6 +1766,7 @@ async function renderCaisseBarUI() {
   if (visitorBtnSub) visitorBtnSub.textContent = 'Afficher / créer une ardoise visiteur';
   const freeCommentInput = document.getElementById('caisse-free-comment');
   if (freeCommentInput) freeCommentInput.value = '';
+  syncCaisseMembersDisabledState();
   
   // 1. S'assurer que les boissons sont disponibles en mémoire
   if ((!drinks || drinks.length === 0) && supabaseClient) {
@@ -1842,6 +1843,16 @@ async function loadCaisseMembers() {
   }
 }
 
+function syncCaisseMembersDisabledState() {
+  const listEl = document.getElementById('caisse-members-list');
+  const searchBox = document.getElementById('caisse-member-search-box');
+  const searchInput = document.getElementById('caisse-member-search');
+  const disabled = !!caisseIsFreeMode;
+  if (listEl) listEl.classList.toggle('caisse-members-disabled', disabled);
+  if (searchBox) searchBox.classList.toggle('caisse-members-disabled', disabled);
+  if (searchInput) searchInput.disabled = disabled;
+}
+
 function renderCaisseMembers(filterText = '') {
   const container = document.getElementById('caisse-members-list');
   if (!container) return;
@@ -1855,11 +1866,12 @@ function renderCaisseMembers(filterText = '') {
 
   if (filtered.length === 0) {
     container.innerHTML = `<div style="text-align:center; padding:1.5rem; color:var(--text-muted); font-size:0.85rem;">Aucun membre trouvé</div>`;
+    syncCaisseMembersDisabledState();
     return;
   }
 
   container.innerHTML = filtered.map(m => {
-    const isSelected = caisseSelectedMember && caisseSelectedMember.id === m.id;
+    const isSelected = !caisseIsFreeMode && caisseSelectedMember && caisseSelectedMember.id === m.id;
     const initial = (m.full_name || m.email || '?')[0].toUpperCase();
     
     let soldeHtml = '';
@@ -1890,6 +1902,7 @@ function renderCaisseMembers(filterText = '') {
       </div>
     `;
   }).join('');
+  syncCaisseMembersDisabledState();
 }
 
 function filterCaisseMembers() {
@@ -1898,6 +1911,10 @@ function filterCaisseMembers() {
 }
 
 function selectCaisseClient(memberId) {
+  if (caisseIsFreeMode && memberId && memberId !== 'FREE') {
+    return;
+  }
+
   const isSameFree = (memberId === 'FREE' && caisseIsFreeMode && !caisseIsVisitorMode);
   const isSameDirect = (!memberId && !caisseIsFreeMode && !caisseSelectedMember && !caisseIsVisitorMode && !caisseSelectedVisitor);
   const isSameMember = (memberId && memberId !== 'FREE' && !caisseIsVisitorMode && caisseSelectedMember && String(caisseSelectedMember.id) === String(memberId));
@@ -1951,6 +1968,7 @@ function selectCaisseClient(memberId) {
     card.classList.remove('active');
   });
   renderCaisseMembers(document.getElementById('caisse-member-search')?.value || '');
+  syncCaisseMembersDisabledState();
 
   updateCaisseTicketUI();
 }
@@ -2176,6 +2194,7 @@ async function toggleCaisseVisitorMode() {
   caisseIsFreeMode = false;
   caisseSelectedMember = null;
   caisseSelectedVisitor = null;
+  syncCaisseMembersDisabledState();
 
   if (directBtn) directBtn.classList.remove('active');
   if (freeBtn) freeBtn.classList.remove('active');
@@ -2415,6 +2434,7 @@ function resetCaisseCart(silent = false) {
   caisseCart.clear();
   const freeCommentInput = document.getElementById('caisse-free-comment');
   if (freeCommentInput) freeCommentInput.value = '';
+  syncCaisseMembersDisabledState();
   renderCaisseProducts();
   updateCaisseTicketUI();
 }
