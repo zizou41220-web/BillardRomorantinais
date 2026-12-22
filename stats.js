@@ -42,6 +42,8 @@
 
   function catOf(d) {
     if (!d) return 'bar';
+    try { if (typeof window.isGuestFee === 'function' && window.isGuestFee(d)) return 'invite'; } catch (e) { /* ignore */ }
+    if (d.category === 'invite' || String(d.icon || '').startsWith('guest-fee:')) return 'invite';
     try { if (typeof getItemCategory === 'function') return getItemCategory(d); } catch (e) { /* ignore */ }
     return d.category === 'billard' ? 'billard' : 'bar';
   }
@@ -58,7 +60,7 @@
       const price = (r.price_at_time !== null && r.price_at_time !== undefined) ? r.price_at_time : ((d && d.price) || 0);
       const isFree = Number(price) <= 0;
       const key = d ? (d.id + '') : 'inconnu';
-      if (!items[key]) items[key] = { name: d ? d.name : 'Article supprimé', img: d ? d.image_url : null, qty: 0, paidQty: 0, freeQty: 0, revenue: 0 };
+      if (!items[key]) items[key] = { name: d ? d.name : 'Article supprimé', img: d ? d.image_url : null, cat: catOf(d), qty: 0, paidQty: 0, freeQty: 0, revenue: 0 };
       items[key].qty += q;
       if (isFree) {
         items[key].freeQty += q;
@@ -129,7 +131,7 @@
       sel('cur', 'Mois en cours') + sel('prev', 'Mois précédent') + sel('3m', '3 derniers mois') + sel('year', 'Année en cours') + sel('all', 'Tout') +
       (monthsOpts ? '<optgroup label="Un mois précis">' + monthsOpts + '</optgroup>' : '') +
       '</select>' +
-      '<div class="vs-chips">' + chip('all', 'Tout') + chip('bar', '🍹 Bar') + chip('billard', '🎱 Autres') + '</div>' +
+      '<div class="vs-chips">' + chip('all', 'Tout') + chip('bar', '🍹 Bar') + chip('billard', '🎱 Autres') + chip('invite', '🎟️ Invités') + '</div>' +
       '</div></div>';
 
     html += '<div class="vs-kpis">' +
@@ -139,7 +141,7 @@
       '<div class="vs-kpi"><div class="vs-label">Chiffre d\'affaires</div><div class="vs-value">' + eur(cur.revenue) + '</div><div class="vs-sub">' +
         (prev ? variation(cur.revenue, prev.revenue) + ' ' + rng.cmp : 'montant des ventes') + '</div></div>' +
       '<div class="vs-kpi"><div class="vs-label">Article n°1</div><div class="vs-top-name">' +
-        (top ? '<span class="vs-img" style="width:38px;height:38px;">' + (top.img ? '<img src="' + String(top.img).replace(/"/g, '&quot;') + '" alt="">' : '🥤') + '</span><span id="vs-top-name"></span>' : '—') +
+        (top ? '<span class="vs-img" style="width:38px;height:38px;">' + (top.img ? '<img src="' + String(top.img).replace(/"/g, '&quot;') + '" alt="">' : (top.cat === 'invite' ? '🎟️' : '🥤')) + '</span><span id="vs-top-name"></span>' : '—') +
         '</div><div class="vs-sub">' + (top ? (top.paidQty + ' vendus' + (top.freeQty > 0 ? ' + ' + top.freeQty + ' offert' + (top.freeQty > 1 ? 's' : '') : '') + ' · ' + eur(top.revenue)) : 'Aucune vente') + '</div></div>' +
       '<div class="vs-kpi"><div class="vs-label">Articles différents</div><div class="vs-value">' + cur.list.length + '</div><div class="vs-sub">vendus sur la période</div></div>' +
       '</div>';
@@ -150,7 +152,7 @@
       html += '<div class="vs-empty">Aucune consommation sur cette période.</div>';
     } else {
       html += shown.map(function (it, i) {
-        const img = it.img ? '<img src="' + String(it.img).replace(/"/g, '&quot;') + '" alt="">' : '🥤';
+        const img = it.img ? '<img src="' + String(it.img).replace(/"/g, '&quot;') + '" alt="">' : (it.cat === 'invite' ? '🎟️' : '🥤');
         const paidW = it.paidQty > 0 ? Math.max(2, Math.round(it.paidQty / max * 100)) : 0;
         const freeW = it.freeQty > 0 ? Math.max(2, Math.round(it.freeQty / max * 100)) : 0;
         const qtyLabel = it.freeQty > 0
@@ -204,13 +206,13 @@
     try {
       let res = await window.supabaseClient
         .from('consumptions')
-        .select('created_at, quantity, price_at_time, drinks(id, name, price, image_url, category)')
+        .select('created_at, quantity, price_at_time, drinks(id, name, price, icon, image_url, category)')
         .order('created_at', { ascending: true });
       if (res.error) {
         // repli si la colonne category n'existe pas
         res = await window.supabaseClient
           .from('consumptions')
-          .select('created_at, quantity, price_at_time, drinks(id, name, price, image_url)')
+          .select('created_at, quantity, price_at_time, drinks(id, name, price, icon, image_url)')
           .order('created_at', { ascending: true });
       }
       if (res.error) throw res.error;

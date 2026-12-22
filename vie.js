@@ -107,7 +107,7 @@
       el.classList.add('vie-cascade');
     });
   }
-  const cascadeIds = ['drinks-bar-list', 'drinks-billiard-list'];
+  const cascadeIds = ['drinks-bar-list', 'drinks-billiard-list', 'guest-fees-member-list'];
   cascadeIds.forEach(function (id) {
     const wait = setInterval(function () {
       const el = document.getElementById(id);
@@ -151,7 +151,7 @@
       else { el.textContent = text; el.__vieBusy = false; }
     })(start);
   }
-  ['mem-balance', 'mem-credit', 'caisse-total-amount', 'caisse-current-solde'].forEach(function (id) {
+  ['mem-balance', 'mem-credit', 'guest-mem-balance', 'caisse-total-amount', 'caisse-current-solde'].forEach(function (id) {
     const wait = setInterval(function () {
       const el = document.getElementById(id);
       if (!el) return;

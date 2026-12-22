@@ -34,8 +34,34 @@ function isMembership(drink) {
   return name.includes('adhésion') || name.includes('adhesion') || name.includes('abonnement');
 }
 
+const GUEST_FEE_ICON_PREFIX = 'guest-fee:';
+
+function isGuestFee(drink) {
+  return Boolean(drink && (drink.category === 'invite' || String(drink.icon || '').startsWith(GUEST_FEE_ICON_PREFIX)));
+}
+window.isGuestFee = isGuestFee;
+
+function getGuestFeeLucideIcon(drink) {
+  const raw = String(drink?.icon || '');
+  const stripped = raw.startsWith(GUEST_FEE_ICON_PREFIX)
+    ? raw.slice(GUEST_FEE_ICON_PREFIX.length).trim()
+    : raw.trim();
+  return stripped || 'ticket';
+}
+window.getGuestFeeLucideIcon = getGuestFeeLucideIcon;
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function getItemCategory(drink) {
   if (!drink) return 'bar';
+  if (isGuestFee(drink)) return 'invite';
   if (drink.category) {
     const cat = String(drink.category).toLowerCase().trim();
     if (cat === 'billard' || cat === 'billiard' || cat === 'materiel') return 'billard';
@@ -720,9 +746,9 @@ function handleSignOut() {
 function applyRoleAccessControl() {
   let role = currentUser?.profile?.role || 'member';
 
-  // SÉCURITÉ ABSOLUE : Forcer le rôle admin pour le créateur et son compte de test
+  // SÉCURITÉ ABSOLUE : Forcer le rôle admin uniquement pour le créateur
   const cEmail = (currentUser?.email || '').toLowerCase().trim();
-  if (cEmail === 'sebastien.tessier41@orange.fr' || cEmail === 'zizou41220@gmail.com') {
+  if (cEmail === 'sebastien.tessier41@orange.fr') {
     role = 'admin';
   }
   if (role) {
@@ -930,7 +956,7 @@ function applyRoleAccessControl() {
       });
 
       sortedDrinks.forEach(drink => {
-        if (isMembership(drink)) return;
+        if (isMembership(drink) || isGuestFee(drink)) return;
         const isBilliard = getItemCategory(drink) === 'billard';
         const catBadge = isBilliard
           ? `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(245,158,11,0.2); color:#fcd34d; font-weight:600; margin-left:6px;">🎱 Billard</span>`
@@ -1195,7 +1221,7 @@ function applyRoleAccessControl() {
       // Décrémenter le stock des boissons
       for (const item of selectedItems) {
         const drink = drinks.find(d => String(d.id) === String(item.drink_id));
-        if (drink && drink.stock !== null && drink.stock !== undefined) {
+        if (drink && !isGuestFee(drink) && drink.stock !== null && drink.stock !== undefined) {
           const newStock = drink.stock - item.quantity;
           await supabaseClient.from('drinks').update({ stock: newStock }).eq('id', drink.id);
           drink.stock = newStock;
@@ -1256,8 +1282,8 @@ function applyRoleAccessControl() {
     if (navAdmin) navAdmin.style.display = 'none';
     if (mobileAdmin) mobileAdmin.style.display = 'none';
 
-    // Les membres normaux ont le droit d'être sur Accueil ou Gestion
-    if (currentSection !== 'management' && currentSection !== 'home') {
+    // Les membres normaux ont le droit d'être sur Accueil, Consommations Club ou Participation Invité
+    if (currentSection !== 'management' && currentSection !== 'home' && currentSection !== 'guest-fees') {
       switchSection('home');
     } else if (currentSection) {
       switchSection(currentSection);
@@ -1430,7 +1456,12 @@ function initNavigation() {
       let itemsToInsert = [];
       let newCredit = currentCredit;
 
-      const recordedBy = isServingOther ? `${adminName} (Admin)` : 'Membre (smartphone)';
+      const isGuestOrder = isGuestFee(drink);
+      const guestNameInput = document.getElementById('drink-confirm-guest-name');
+      const guestNameRaw = (isGuestOrder && guestNameInput) ? guestNameInput.value.trim() : '';
+      const recordedBy = isServingOther
+        ? `${adminName} (Admin)`
+        : (guestNameRaw ? `Invité : ${guestNameRaw}` : 'Membre (smartphone)');
       const paidByFull = isServingOther ? `Crédit prépayé (Servi par ${adminName})` : 'Crédit prépayé';
       const paidByPartial = isServingOther ? `Crédit prépayé partiel (Servi par ${adminName})` : 'Crédit prépayé (partiel)';
 
@@ -1501,7 +1532,7 @@ function initNavigation() {
         }
 
         // Décrémenter le stock
-        if (drink && drink.stock !== null && drink.stock !== undefined) {
+        if (drink && !isGuestFee(drink) && drink.stock !== null && drink.stock !== undefined) {
           const newStock = drink.stock - quantity;
           await supabaseClient.from('drinks').update({ stock: newStock }).eq('id', id);
           drink.stock = newStock;
@@ -1527,6 +1558,11 @@ function initNavigation() {
           alert(`✅ ${quantity}x ${name} enregistrée(s) pour ${targetUser.full_name} !`);
           renderManagementUI();
         } else {
+          if (isGuestFee(drink)) {
+            alert(`✅ ${quantity}x ${name} enregistré(s) sur votre compte !`);
+          }
+          const guestInputReset = document.getElementById('drink-confirm-guest-name');
+          if (guestInputReset) guestInputReset.value = '';
           loadAppData();
         }
       }
@@ -1536,6 +1572,8 @@ function initNavigation() {
   if (btnCancelDrink) {
     btnCancelDrink.addEventListener('click', () => {
       if (drinkModal) drinkModal.classList.add('hidden');
+      const guestInputReset = document.getElementById('drink-confirm-guest-name');
+      if (guestInputReset) guestInputReset.value = '';
       pendingDrinkOrder = null;
     });
   }
@@ -1709,6 +1747,9 @@ function switchSection(name) {
   if (!isStaff && (name === 'admin' || name === 'caisse')) {
     name = 'home';
   }
+  if (role !== 'admin' && name === 'tournaments') {
+    name = 'home';
+  }
 
   // Si on quitte l'onglet Consommations Club alors qu'on servait un membre, on désactive le mode
   if (name !== 'management' && window.servingMemberTarget) {
@@ -1730,6 +1771,7 @@ function switchSection(name) {
   if (targetView) targetView.classList.add('active');
 
   if (name === 'management') renderManagementUI();
+  if (name === 'guest-fees') renderGuestFeesMemberUI();
   if (name === 'admin') loadAdminData();
   if (name === 'tournaments') initTournamentsModule();
   if (name === 'caisse') renderCaisseBarUI();
@@ -2323,6 +2365,7 @@ function renderCaisseProducts() {
   const currentDrinks = (typeof drinks !== 'undefined' && drinks && drinks.length > 0) ? drinks : (window.drinks || []);
   const filtered = currentDrinks.filter(d => {
     if (d.visible === false || d.archived) return false;
+    if (isGuestFee(d) || isMembership(d)) return false;
     const cat = typeof getItemCategory === 'function' ? getItemCategory(d) : 'bar';
     return cat === caisseActiveCategory;
   });
@@ -2344,7 +2387,7 @@ function renderCaisseProducts() {
     let stockText = '';
     let stockClass = '';
     let isStockAlert = false;
-    if (d.track_stock !== false && d.stock !== null && d.stock !== undefined) {
+    if (!isGuestFee(d) && d.track_stock !== false && d.stock !== null && d.stock !== undefined) {
       const projectedStock = d.stock - qty;
       if (projectedStock < 0) {
         stockText = `⚠️ Stock : ${projectedStock} (Inventaire)`;
@@ -3115,7 +3158,7 @@ async function submitCaisseOrder(paymentMode = 'auto') {
     for (const item of selectedItems) {
       const currentDrinks = (typeof drinks !== 'undefined' && drinks && drinks.length > 0) ? drinks : (window.drinks || []);
       const drink = currentDrinks.find(d => String(d.id) === String(item.drink_id));
-      if (drink && drink.stock !== null && drink.stock !== undefined) {
+      if (drink && !isGuestFee(drink) && drink.stock !== null && drink.stock !== undefined) {
         const newStock = drink.stock - item.quantity;
         await supabaseClient.from('drinks').update({ stock: newStock }).eq('id', drink.id);
         drink.stock = newStock;
@@ -3273,7 +3316,8 @@ async function loadAppData() {
     let profile = await ensureUserProfileExists(currentUser);
 
     const normEmail = (currentUser.email || '').toLowerCase().trim();
-    const isOwner = normEmail === 'sebastien.tessier41@orange.fr' || normEmail === 'zizou41220@gmail.com';
+    const isOwner = normEmail === 'sebastien.tessier41@orange.fr';
+    const isTestMemberAllowedOnPc = normEmail === 'zizou41220@gmail.com';
 
     if (!profile) {
       currentUser.profile = {
@@ -3296,7 +3340,7 @@ async function loadAppData() {
       window.innerWidth <= 1024 ||
       ('ontouchstart' in window) ||
       (navigator.maxTouchPoints > 0);
-    if (role !== 'admin' && !isMobile) {
+    if (role !== 'admin' && !isMobile && !isTestMemberAllowedOnPc) {
       document.getElementById('section-pc-blocked-interception').style.display = 'flex';
       const pcBlockedLogoutBtn = document.getElementById('btn-logout-pc-blocked');
       if (pcBlockedLogoutBtn) {
@@ -3373,6 +3417,7 @@ async function loadAppData() {
 
     // 5. Rendu de l'interface
     renderManagementUI();
+    renderGuestFeesMemberUI();
 
     // 5. Appliquer les droits d'accès par rôle & démarrer le verrouillage d'inactivité
     applyRoleAccessControl();
@@ -3485,6 +3530,16 @@ function updateDrinkModalNotice(order) {
     } else {
       noticeEl.innerHTML = `<span style="color:#60a5fa; font-weight:700;">🍺 Mode Service Admin :</span> Enregistré pour <strong>${targetName}</strong>.<br><span style="color:#ef4444; font-weight:600;">${totalPrice.toFixed(2)}€ ajoutés directement à son ardoise due.</span>`;
     }
+  } else if (isGuestFee(order.drink)) {
+    const userCredit = parseFloat(currentUser?.profile?.credit_balance) || 0;
+    if (userCredit >= totalPrice) {
+      noticeEl.innerHTML = `Ce forfait invité sera débité de votre crédit disponible (<strong style="color:#22c55e;">+${userCredit.toFixed(2)}€</strong>).<br><span style="color:var(--text-muted); font-size:0.82rem;">Gérez ensuite le remboursement directement avec votre invité en privé.</span>`;
+    } else if (userCredit > 0) {
+      const rest = totalPrice - userCredit;
+      noticeEl.innerHTML = `Votre crédit restant (<strong style="color:#22c55e;">+${userCredit.toFixed(2)}€</strong>) sera utilisé, et ${rest.toFixed(2)}€ seront ajoutés à votre ardoise.<br><span style="color:var(--text-muted); font-size:0.82rem;">Gérez ensuite le remboursement directement avec votre invité en privé.</span>`;
+    } else {
+      noticeEl.innerHTML = `Ce forfait invité sera ajouté à votre ardoise club.<br><span style="color:var(--text-muted); font-size:0.82rem;">Gérez ensuite le remboursement directement avec votre invité en privé.</span>`;
+    }
   } else {
     const userCredit = parseFloat(currentUser?.profile?.credit_balance) || 0;
     if (userCredit >= totalPrice) {
@@ -3528,6 +3583,28 @@ function updateSoldeDisplay() {
       memBalanceEl.className = 'value';
       memBalanceEl.style.color = 'var(--text-muted)';
       if (memBalanceLabel) memBalanceLabel.textContent = isServing ? `Solde de ${memberName} (0€)` : "Ardoise Totale";
+    }
+  }
+
+  // Synchronisation du solde dans la section Participation Invité (#guest-mem-balance)
+  const guestBalanceEl = document.getElementById('guest-mem-balance');
+  const guestBalanceLabel = document.getElementById('guest-mem-balance-label');
+  if (guestBalanceEl) {
+    if (credit > 0) {
+      guestBalanceEl.textContent = `+${credit.toFixed(2)} €`;
+      guestBalanceEl.className = 'value success';
+      guestBalanceEl.style.color = '#22c55e';
+      if (guestBalanceLabel) guestBalanceLabel.textContent = "Crédit Disponible";
+    } else if (balance > 0) {
+      guestBalanceEl.textContent = `${balance.toFixed(2)} €`;
+      guestBalanceEl.className = 'value danger';
+      guestBalanceEl.style.color = '#ef4444';
+      if (guestBalanceLabel) guestBalanceLabel.textContent = "Ardoise Totale";
+    } else {
+      guestBalanceEl.textContent = "0.00 €";
+      guestBalanceEl.className = 'value';
+      guestBalanceEl.style.color = 'var(--text-muted)';
+      if (guestBalanceLabel) guestBalanceLabel.textContent = "Ardoise Totale";
     }
   }
 }
@@ -3611,7 +3688,7 @@ function renderManagementUI() {
   };
 
   if (drinks) {
-    const visibleDrinks = drinks.filter(d => d.visible !== false && !d.archived && !isMembership(d));
+    const visibleDrinks = drinks.filter(d => d.visible !== false && !d.archived && !isMembership(d) && !isGuestFee(d));
     const barDrinks = visibleDrinks.filter(d => getItemCategory(d) !== 'billard');
     const billiardDrinks = visibleDrinks.filter(d => getItemCategory(d) === 'billard');
 
@@ -3683,11 +3760,18 @@ async function loadHistory() {
     const lineTotal = h.price_at_time * (h.quantity || 1);
 
     const isRectified = h.recorded_by_name && h.recorded_by_name.includes('Rectifié');
+    const isGuestRecorded = h.recorded_by_name && h.recorded_by_name.startsWith('Invité : ');
     const auditStyle = isRectified ? 'color: #f59e0b; font-weight: 500;' : 'color: var(--text-muted);';
 
-    const auditText = h.recorded_by_name && h.recorded_by_name !== 'Membre (smartphone)'
-      ? `<br><small style="font-size:0.75rem; ${auditStyle}">${isRectified ? '⚠️ ' : 'Servi par : '}${h.recorded_by_name}</small>`
-      : '';
+    let auditText = '';
+    if (h.recorded_by_name && h.recorded_by_name !== 'Membre (smartphone)') {
+      if (isGuestRecorded) {
+        const prefix = isRectified ? '⚠️ ' : '👤 ';
+        auditText = `<br><small style="font-size:0.75rem; ${auditStyle}">${prefix}${escapeHtml(h.recorded_by_name)}</small>`;
+      } else {
+        auditText = `<br><small style="font-size:0.75rem; ${auditStyle}">${isRectified ? '⚠️ ' : 'Servi par : '}${escapeHtml(h.recorded_by_name)}</small>`;
+      }
+    }
 
     const actionTd = isAdmin
       ? `<td style="text-align: right;"><button class="btn btn-outline" style="padding: 2px 8px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;" onclick="openEditConsumptionModal(${h.id})" title="Rectifier cette déclaration"><i data-lucide="edit-2" style="width: 12px; height: 12px;"></i> Corriger</button></td>`
@@ -3696,7 +3780,7 @@ async function loadHistory() {
     return `
         <tr class="unpaid-slate-row">
             <td>${formattedDate} à ${formattedTime}</td>
-            <td>${h.drinks?.name || 'Article'}${qtyText}${auditText}</td>
+            <td>${escapeHtml(h.drinks?.name || 'Article')}${qtyText}${auditText}</td>
             <td class="slate-due-high">${lineTotal.toFixed(2)}€</td>
             ${actionTd}
         </tr>
@@ -3718,12 +3802,18 @@ async function logConsumption(id, name, price) {
   document.getElementById('drink-confirm-total').textContent = `${price.toFixed(2)}€`;
 
   const imgContainer = document.getElementById('drink-confirm-image-container');
-  if (drink && drink.image_url) {
-    imgContainer.innerHTML = `<img src="${drink.image_url}" alt="${name}" style="width:64px; height:64px; object-fit:contain; background:#ffffff; padding:3px; border-radius:10px;">`;
+  const guestOrderFlag = isGuestFee(drink);
+  if (drink && drink.image_url && !guestOrderFlag) {
+    imgContainer.innerHTML = `<img src="${drink.image_url}" alt="${escapeHtml(name)}" style="width:64px; height:64px; object-fit:contain; background:#ffffff; padding:3px; border-radius:10px;">`;
   } else {
-    const iconName = drink?.icon || 'glass-water';
+    const iconName = guestOrderFlag ? getGuestFeeLucideIcon(drink) : (drink?.icon || 'glass-water');
     imgContainer.innerHTML = `<i data-lucide="${iconName}" style="width:48px; height:48px; stroke-width:1.5; color:var(--accent-gold);"></i>`;
   }
+
+  const guestGroup = document.getElementById('drink-confirm-guest-group');
+  const guestNameInput = document.getElementById('drink-confirm-guest-name');
+  if (guestNameInput) guestNameInput.value = '';
+  if (guestGroup) guestGroup.classList.toggle('hidden', !guestOrderFlag);
 
   // Mettre à jour la notice explicative selon le mode
   updateDrinkModalNotice(pendingDrinkOrder);
@@ -3872,20 +3962,32 @@ async function loadAdminData() {
       btn.style.display = canManageStock || isSuperAdmin ? 'inline-block' : 'none';
     } else if (tabName === 'adm-caisse') {
       btn.style.display = isSuperAdmin || canManageStock ? 'inline-block' : 'none';
+    } else if (tabName === 'adm-guest-fees') {
+      btn.style.display = isSuperAdmin ? 'inline-block' : 'none';
     } else {
       btn.style.display = 'inline-block';
     }
   });
 
   // Si l'onglet actif est caché, revenir à l'accueil admin (Membres)
-  if (!canManageStock) {
+  {
     const activeTab = document.querySelector('.btn-tab.active');
-    if (activeTab && (activeTab.getAttribute('data-tab') === 'adm-drinks' || activeTab.getAttribute('data-tab') === 'adm-stocks')) {
+    const activeTabName = activeTab?.getAttribute('data-tab');
+    const hideStockTab = !canManageStock && !isSuperAdmin && (activeTabName === 'adm-drinks' || activeTabName === 'adm-stocks');
+    const hideGuestFeeTab = !isSuperAdmin && activeTabName === 'adm-guest-fees';
+    if (hideStockTab || hideGuestFeeTab) {
       document.querySelectorAll('.btn-tab').forEach(t => t.classList.remove('active'));
-      document.querySelectorAll('.admin-pane').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.admin-pane').forEach(p => {
+        p.classList.remove('active');
+        p.style.display = 'none';
+      });
       const defaultTab = document.querySelector('.btn-tab[data-tab="adm-members"]');
       if (defaultTab) defaultTab.classList.add('active');
-      document.getElementById('adm-members')?.classList.add('active');
+      const defaultPane = document.getElementById('adm-members');
+      if (defaultPane) {
+        defaultPane.classList.add('active');
+        defaultPane.style.display = 'block';
+      }
     }
   }
 
@@ -4128,11 +4230,11 @@ async function loadAdminData() {
     ).join('');
   }
 
-  // 3. Charger le reste (boissons, stocks unifiés)
+  // 3. Charger le reste (boissons, stocks unifiés — hors forfaits Participation Invité)
   const dBody = document.getElementById('admin-drink-list');
   if (dBody) {
     dBody.innerHTML = '';
-    drinks.filter(d => d.visible !== false).forEach(d => {
+    drinks.filter(d => d.visible !== false && !isGuestFee(d)).forEach(d => {
       const row = document.createElement('tr');
       const safeName = (d.name || '').replace(/'/g, "\\'");
       const defaultIcon = getItemCategory(d) === 'billard' ? 'circle-dot' : 'glass-water';
@@ -4203,6 +4305,7 @@ async function loadAdminData() {
     });
   }
 
+  renderAdminGuestFeesList();
   lucide.createIcons();
 }
 
@@ -4647,9 +4750,9 @@ document.getElementById('export-stock-csv-btn')?.addEventListener('click', async
     if (drinksErr) throw drinksErr;
     if (movErr) console.warn("Erreur chargement historiques stocks (table peut-être manquante)", movErr);
 
-    // 1. Stock Actuel (uniquement les articles visibles)
+    // 1. Stock Actuel (uniquement les articles visibles, hors forfaits invité et adhésions)
     const stocksDataArray = [["Boisson", "Stock Actuel", "Seuil Alerte"]];
-    drinksData?.filter(d => d.visible !== false).forEach(d => {
+    drinksData?.filter(d => d.visible !== false && !isGuestFee(d) && !isMembership(d)).forEach(d => {
       stocksDataArray.push([d.name, d.stock || 0, d.alert_threshold || 0]);
     });
     const ws_stocks = XLSX.utils.aoa_to_sheet(stocksDataArray);
@@ -5178,14 +5281,18 @@ async function openMemberConsumptionDetails(memberId, memberName) {
         const formattedDate = `${dateObj.toLocaleDateString('fr-FR')} à ${dateObj.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
         const lineTotal = c.price_at_time * (c.quantity || 1);
         const isRectified = c.recorded_by_name && c.recorded_by_name.includes('Rectifié');
+        const isGuestRecorded = c.recorded_by_name && c.recorded_by_name.startsWith('Invité : ');
         const auditStyle = isRectified ? 'color: #f59e0b; font-weight: 600;' : 'color: var(--text-muted);';
         const auditDetails = [];
-        if (c.recorded_by_name) auditDetails.push(`${isRectified ? '⚠️ ' : 'Enregistré par : '}${c.recorded_by_name}`);
+        if (c.recorded_by_name) {
+          const recPrefix = isGuestRecorded ? (isRectified ? '⚠️ ' : '👤 ') : (isRectified ? '⚠️ ' : 'Enregistré par : ');
+          auditDetails.push(`${recPrefix}${escapeHtml(c.recorded_by_name)}`);
+        }
         const auditText = auditDetails.length > 0 ? `<br><small style="font-size:0.75rem; ${auditStyle}">${auditDetails.join(' | ')}</small>` : '';
         return `
             <tr>
               <td>${formattedDate}</td>
-              <td>${c.drinks?.name || 'Article'}${qtyText}${auditText}</td>
+              <td>${escapeHtml(c.drinks?.name || 'Article')}${qtyText}${auditText}</td>
               <td class="text-danger" style="font-weight:600;">${lineTotal.toFixed(2)}€</td>
               <td style="text-align: right;">
                 <button class="btn btn-outline" style="padding: 2px 7px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;" onclick="openEditConsumptionModal(${c.id})" title="Rectifier cette déclaration">
@@ -5207,16 +5314,20 @@ async function openMemberConsumptionDetails(memberId, memberName) {
         const formattedDate = `${dateObj.toLocaleDateString('fr-FR')} à ${dateObj.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
         const lineTotal = c.price_at_time * (c.quantity || 1);
         const isRectified = c.recorded_by_name && c.recorded_by_name.includes('Rectifié');
+        const isGuestRecorded = c.recorded_by_name && c.recorded_by_name.startsWith('Invité : ');
         const auditStyle = isRectified ? 'color: #f59e0b; font-weight: 600;' : 'color: var(--text-muted);';
         const auditDetails = [];
-        if (c.recorded_by_name) auditDetails.push(`${isRectified ? '⚠️ ' : 'Servi par : '}${c.recorded_by_name}`);
-        if (c.paid_by_name) auditDetails.push(`Règlement : ${c.paid_by_name}`);
+        if (c.recorded_by_name) {
+          const recPrefix = isGuestRecorded ? (isRectified ? '⚠️ ' : '👤 ') : (isRectified ? '⚠️ ' : 'Servi par : ');
+          auditDetails.push(`${recPrefix}${escapeHtml(c.recorded_by_name)}`);
+        }
+        if (c.paid_by_name) auditDetails.push(`Règlement : ${escapeHtml(c.paid_by_name)}`);
         const auditText = auditDetails.length > 0 ? `<br><small style="font-size:0.75rem; ${auditStyle}">${auditDetails.join(' | ')}</small>` : '';
 
         return `
             <tr>
               <td>${formattedDate}</td>
-              <td>${c.drinks?.name || 'Article'}${qtyText}${auditText}</td>
+              <td>${escapeHtml(c.drinks?.name || 'Article')}${qtyText}${auditText}</td>
               <td class="text-success" style="font-weight:600;">${lineTotal.toFixed(2)}€</td>
               <td style="text-align: right;">
                 <button class="btn btn-outline" style="padding: 2px 7px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;" onclick="openEditConsumptionModal(${c.id})" title="Rectifier cette déclaration">
@@ -5402,7 +5513,7 @@ async function submitEditConsumption() {
       const qtyDiff = oldQty - newQty; // si newQty < oldQty => qtyDiff > 0 (on remet du stock)
       if (qtyDiff !== 0) {
         const d = drinks.find(x => String(x.id) === String(oldDrinkId));
-        if (d && d.stock !== null && d.stock !== undefined) {
+        if (d && !isGuestFee(d) && d.stock !== null && d.stock !== undefined) {
           const updatedStock = (d.stock || 0) + qtyDiff;
           await supabaseClient.from('drinks').update({ stock: updatedStock }).eq('id', oldDrinkId);
           d.stock = updatedStock;
@@ -5411,13 +5522,13 @@ async function submitEditConsumption() {
     } else {
       // Changement de boisson : réintégrer l'ancienne et déduire la nouvelle
       const oldD = drinks.find(x => String(x.id) === String(oldDrinkId));
-      if (oldD && oldD.stock !== null && oldD.stock !== undefined) {
+      if (oldD && !isGuestFee(oldD) && oldD.stock !== null && oldD.stock !== undefined) {
         const updatedOldStock = (oldD.stock || 0) + oldQty;
         await supabaseClient.from('drinks').update({ stock: updatedOldStock }).eq('id', oldDrinkId);
         oldD.stock = updatedOldStock;
       }
       const newD = drinks.find(x => String(x.id) === String(newDrinkId));
-      if (newD && newD.stock !== null && newD.stock !== undefined) {
+      if (newD && !isGuestFee(newD) && newD.stock !== null && newD.stock !== undefined) {
         const updatedNewStock = (newD.stock || 0) - newQty;
         await supabaseClient.from('drinks').update({ stock: updatedNewStock }).eq('id', newDrinkId);
         newD.stock = updatedNewStock;
@@ -5524,7 +5635,7 @@ async function deleteCurrentConsumption() {
   try {
     // 1. Réintégrer le stock
     const drink = drinks.find(x => String(x.id) === String(oldCons.drink_id));
-    if (drink && drink.stock !== null && drink.stock !== undefined) {
+    if (drink && !isGuestFee(drink) && drink.stock !== null && drink.stock !== undefined) {
       const restoredStock = (drink.stock || 0) + (oldCons.quantity || 1);
       await supabaseClient.from('drinks').update({ stock: restoredStock }).eq('id', oldCons.drink_id);
       drink.stock = restoredStock;
@@ -6088,6 +6199,322 @@ document.getElementById('csv-import')?.addEventListener('change', async (e) => {
     alert('Erreur : ' + outerErr.message);
     e.target.value = '';
   }
+});
+
+// ==============================================================================
+// MODULE PARTICIPATION INVITÉ (FORFAITS MEMBRES & GESTION ADMIN)
+// ==============================================================================
+let editingGuestFeeId = null;
+
+function renderAdminGuestFeesList() {
+  const tbody = document.getElementById('admin-guest-fee-list');
+  if (!tbody) return;
+
+  const list = (drinks || [])
+    .filter(d => d.visible !== false && isGuestFee(d))
+    .sort((a, b) => {
+      const diff = (parseFloat(a.price) || 0) - (parseFloat(b.price) || 0);
+      if (diff !== 0) return diff;
+      return String(a.name || '').localeCompare(String(b.name || ''));
+    });
+
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="text-muted" style="text-align:center; padding: 1.5rem;">Aucun forfait configuré. Cliquez sur « Ajouter un forfait » pour créer vos tarifs invités (ex: Demi-heure, 1h de jeu, Journée).</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map(d => {
+    const iconName = getGuestFeeLucideIcon(d);
+    const isArchived = d.archived === true;
+    const priceFormatted = `${parseFloat(d.price || 0).toFixed(2).replace('.', ',')} €`;
+    const statusBadge = isArchived
+      ? `<span style="font-size:0.75rem; padding:2px 8px; border-radius:999px; background:rgba(239,68,68,0.18); color:#fca5a5; border:1px solid rgba(239,68,68,0.4);">Désactivé</span>`
+      : `<span style="font-size:0.75rem; padding:2px 8px; border-radius:999px; background:rgba(16,185,129,0.18); color:#34d399; border:1px solid rgba(16,185,129,0.4);">Actif</span>`;
+
+    const toggleBtn = `
+      <button type="button" class="btn btn-outline" style="display:inline-flex; align-items:center; gap:5px; padding:5px 10px; font-size:0.8rem; ${
+        isArchived
+          ? 'border-color:#10b981; color:#34d399; background:rgba(16,185,129,0.12);'
+          : 'border-color:rgba(248,113,113,0.45); color:#fca5a5;'
+      }" title="${isArchived ? 'Réactiver ce forfait' : 'Désactiver ce forfait'}" onclick="toggleGuestFeeArchived(${d.id}, ${!isArchived})">
+        <i data-lucide="${isArchived ? 'eye' : 'eye-off'}" style="width:14px; height:14px;"></i> ${isArchived ? 'Activer' : 'Désactiver'}
+      </button>
+    `;
+
+    return `
+      <tr style="${isArchived ? 'opacity:0.6;' : ''}">
+        <td>
+          <div style="width:40px; height:40px; border-radius:10px; background:rgba(229,179,65,0.14); border:1px solid rgba(229,179,65,0.35); display:flex; align-items:center; justify-content:center; color:var(--accent-gold);">
+            <i data-lucide="${iconName}" style="width:20px; height:20px;"></i>
+          </div>
+        </td>
+        <td style="font-weight:600;">${escapeHtml(d.name || 'Forfait invité')}</td>
+        <td style="font-weight:700; color:var(--accent-gold);">${priceFormatted}</td>
+        <td>${statusBadge}</td>
+        <td style="text-align:right;">
+          <div style="display:flex; gap:0.45rem; justify-content:flex-end; align-items:center; flex-wrap:wrap;">
+            ${toggleBtn}
+            <button type="button" class="btn btn-outline" title="Modifier le forfait" onclick="editGuestFee(${d.id})">
+              <i data-lucide="pencil" style="width:15px; height:15px;"></i>
+            </button>
+            <button type="button" class="btn btn-outline btn-danger" title="Supprimer le forfait" onclick="deleteGuestFee(${d.id})">
+              <i data-lucide="trash" style="width:15px; height:15px;"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function closeGuestFeeModal() {
+  editingGuestFeeId = null;
+  const modal = document.getElementById('guest-fee-modal');
+  if (modal) modal.classList.add('hidden');
+}
+window.closeGuestFeeModal = closeGuestFeeModal;
+
+function openGuestFeeModal(id = null) {
+  editingGuestFeeId = id;
+  const modal = document.getElementById('guest-fee-modal');
+  const titleEl = document.getElementById('guest-fee-modal-title');
+  const nameInput = document.getElementById('guest-fee-name');
+  const priceInput = document.getElementById('guest-fee-price');
+  const iconSelect = document.getElementById('guest-fee-icon');
+  if (!modal) return;
+
+  if (id !== null && id !== undefined) {
+    const item = (drinks || []).find(d => String(d.id) === String(id));
+    if (titleEl) titleEl.textContent = 'Modifier un forfait invité';
+    if (nameInput) nameInput.value = item?.name || '';
+    if (priceInput) priceInput.value = item?.price ?? '';
+    if (iconSelect) {
+      iconSelect.value = getGuestFeeLucideIcon(item);
+      if (!iconSelect.value) iconSelect.value = 'ticket';
+    }
+  } else {
+    if (titleEl) titleEl.textContent = 'Ajouter un forfait invité';
+    if (nameInput) nameInput.value = '';
+    if (priceInput) priceInput.value = '';
+    if (iconSelect) iconSelect.value = 'clock';
+  }
+
+  modal.classList.remove('hidden');
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+window.openGuestFeeModal = openGuestFeeModal;
+
+function applyGuestFeePreset(label, price, icon) {
+  const nameInput = document.getElementById('guest-fee-name');
+  const priceInput = document.getElementById('guest-fee-price');
+  const iconSelect = document.getElementById('guest-fee-icon');
+  if (nameInput) nameInput.value = label;
+  if (priceInput) priceInput.value = price;
+  if (iconSelect) iconSelect.value = icon || 'ticket';
+}
+window.applyGuestFeePreset = applyGuestFeePreset;
+
+function editGuestFee(id) {
+  openGuestFeeModal(id);
+}
+window.editGuestFee = editGuestFee;
+
+async function saveGuestFee() {
+  const name = (document.getElementById('guest-fee-name')?.value || '').trim();
+  const priceRaw = document.getElementById('guest-fee-price')?.value;
+  const price = parseFloat(priceRaw);
+  const icon = (document.getElementById('guest-fee-icon')?.value || 'ticket').trim() || 'ticket';
+
+  if (!name) return alert('Veuillez renseigner le nom du forfait.');
+  if (isNaN(price) || price < 0) return alert('Veuillez saisir un tarif valide (supérieur ou égal à 0).');
+
+  const payload = {
+    name,
+    price,
+    icon: `${GUEST_FEE_ICON_PREFIX}${icon}`,
+    image_url: null,
+    stock: null,
+    alert_threshold: -1
+  };
+
+  const runGuestFeeWrite = async (data) => (
+    editingGuestFeeId !== null && editingGuestFeeId !== undefined
+      ? supabaseClient.from('drinks').update(data).eq('id', editingGuestFeeId)
+      : supabaseClient.from('drinks').insert({ ...data, visible: true, archived: false })
+  );
+
+  show('loading');
+  try {
+    let currentPayload = { ...payload };
+    let res = await runGuestFeeWrite(currentPayload);
+    for (let attempt = 0; attempt < 2 && res?.error; attempt++) {
+      const msg = res.error.message || '';
+      const code = res.error.code || '';
+      if (currentPayload.stock === null && (code === '23502' || /not-null|null value.*stock/i.test(msg))) {
+        currentPayload = { ...currentPayload, stock: 0 };
+        res = await runGuestFeeWrite(currentPayload);
+      } else if (currentPayload.alert_threshold < 0 && (code === '23514' || /alert_threshold|check/i.test(msg))) {
+        currentPayload = { ...currentPayload, alert_threshold: 0 };
+        res = await runGuestFeeWrite(currentPayload);
+      } else {
+        break;
+      }
+    }
+
+    if (res?.error) throw res.error;
+
+    const { data: drks } = await supabaseClient.from('drinks').select('*');
+    if (drks) {
+      drinks = drks;
+      window.drinks = drinks;
+    }
+
+    closeGuestFeeModal();
+    await loadAppData();
+    if (typeof loadAdminData === 'function') await loadAdminData();
+  } catch (err) {
+    alert('Erreur lors de la sauvegarde du forfait : ' + err.message);
+  } finally {
+    hide('loading');
+  }
+}
+
+async function toggleGuestFeeArchived(id, shouldArchive) {
+  const item = (drinks || []).find(d => String(d.id) === String(id));
+  const name = item ? item.name : 'ce forfait';
+  const msg = shouldArchive
+    ? `Désactiver "${name}" ?\n\nIl ne sera plus proposé aux membres dans Participation Invité (réactivable à tout moment).`
+    : `Réactiver "${name}" ?\n\nIl redeviendra visible pour tous les membres dans Participation Invité.`;
+  if (!confirm(msg)) return;
+
+  show('loading');
+  const { error } = await supabaseClient.from('drinks').update({ archived: shouldArchive }).eq('id', id);
+  hide('loading');
+
+  if (error) {
+    alert('Erreur lors de la mise à jour : ' + error.message);
+    return;
+  }
+
+  if (item) item.archived = shouldArchive;
+  alert(shouldArchive ? `✅ "${name}" désactivé !` : `✅ "${name}" réactivé !`);
+  await loadAdminData();
+  renderGuestFeesMemberUI();
+}
+window.toggleGuestFeeArchived = toggleGuestFeeArchived;
+
+async function deleteGuestFee(id) {
+  const item = (drinks || []).find(d => String(d.id) === String(id));
+  const name = item ? item.name : 'ce forfait';
+  if (!confirm(`Supprimer "${name}" ?\n\nIl sera masqué de l'application mais conservé en base pour préserver l'historique des statistiques et exports CSV.`)) return;
+
+  show('loading');
+  const { error } = await supabaseClient.from('drinks').update({ visible: false, archived: true }).eq('id', id);
+  hide('loading');
+
+  if (error) {
+    alert('Erreur lors de la suppression : ' + error.message);
+    return;
+  }
+
+  if (item) {
+    item.visible = false;
+    item.archived = true;
+  }
+  alert(`✅ "${name}" supprimé (historique conservé) !`);
+  await loadAppData();
+  await loadAdminData();
+}
+window.deleteGuestFee = deleteGuestFee;
+
+function openGuestFeeOrder(id) {
+  const d = (drinks || []).find(x => String(x.id) === String(id));
+  if (!d) return;
+  logConsumption(d.id, d.name, parseFloat(d.price) || 0);
+}
+window.openGuestFeeOrder = openGuestFeeOrder;
+
+async function renderGuestFeesMemberUI() {
+  if (!currentUser) return;
+  updateSoldeDisplay();
+
+  const listEl = document.getElementById('guest-fees-member-list');
+  if (listEl) {
+    const activeFees = (drinks || [])
+      .filter(d => d.visible !== false && !d.archived && isGuestFee(d))
+      .sort((a, b) => {
+        const diff = (parseFloat(a.price) || 0) - (parseFloat(b.price) || 0);
+        if (diff !== 0) return diff;
+        return String(a.name || '').localeCompare(String(b.name || ''));
+      });
+
+    if (activeFees.length === 0) {
+      listEl.innerHTML = `<div class="guest-fee-empty-state">Aucun forfait « Participation Invité » n'est configuré pour le moment.<br><span style="font-size:0.82rem;">Rendez-vous auprès d'un administrateur du club pour en savoir plus.</span></div>`;
+    } else {
+      listEl.innerHTML = activeFees.map(d => {
+        const iconName = getGuestFeeLucideIcon(d);
+        const priceFormatted = `${parseFloat(d.price || 0).toFixed(2).replace('.', ',')} €`;
+        return `
+          <div class="drink-item guest-fee-tile" onclick="openGuestFeeOrder(${d.id})">
+            <i data-lucide="${iconName}"></i>
+            <span>${escapeHtml(d.name || 'Forfait invité')}</span>
+            <span class="drink-price">${priceFormatted}</span>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  const histBody = document.getElementById('guest-fees-history-list');
+  if (histBody && supabaseClient) {
+    try {
+      const { data: rows } = await supabaseClient
+        .from('consumptions')
+        .select('*, drinks(id, name, icon)')
+        .eq('member_id', currentUser.id)
+        .eq('is_paid', false)
+        .order('created_at', { ascending: false });
+
+      const guestRows = (rows || []).filter(c => isGuestFee(c.drinks));
+      if (guestRows.length === 0) {
+        histBody.innerHTML = `<tr><td colspan="3" class="text-muted" style="text-align:center; padding: 1.5rem;">✅ Aucune participation invité en attente sur votre ardoise.</td></tr>`;
+      } else {
+        histBody.innerHTML = guestRows.map(h => {
+          const qtyText = h.quantity && h.quantity > 1 ? ` (x${h.quantity})` : '';
+          const dateObj = new Date(h.created_at);
+          const formattedDate = dateObj.toLocaleDateString('fr-FR');
+          const formattedTime = dateObj.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+          const lineTotal = (h.price_at_time || 0) * (h.quantity || 1);
+          const isRectified = h.recorded_by_name && h.recorded_by_name.includes('Rectifié');
+          const isGuestRecorded = h.recorded_by_name && h.recorded_by_name.startsWith('Invité : ');
+          const auditStyle = isRectified ? 'color:#f59e0b; font-weight:500;' : 'color:var(--text-muted);';
+          let auditText = '';
+          if (h.recorded_by_name && h.recorded_by_name !== 'Membre (smartphone)') {
+            const prefix = isGuestRecorded ? (isRectified ? '⚠️ ' : '👤 ') : (isRectified ? '⚠️ ' : 'Servi par : ');
+            auditText = `<br><small style="font-size:0.75rem; ${auditStyle}">${prefix}${escapeHtml(h.recorded_by_name)}</small>`;
+          }
+          return `
+            <tr class="unpaid-slate-row">
+              <td>${formattedDate} à ${formattedTime}</td>
+              <td>${escapeHtml(h.drinks?.name || 'Forfait invité')}${qtyText}${auditText}</td>
+              <td class="slate-due-high">${lineTotal.toFixed(2)}€</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    } catch (e) {
+      console.warn('Erreur chargement historique participations invité :', e);
+    }
+  }
+
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+document.getElementById('add-guest-fee-btn')?.addEventListener('click', () => openGuestFeeModal(null));
+document.getElementById('save-guest-fee-btn')?.addEventListener('click', saveGuestFee);
+document.getElementById('guest-fee-modal')?.addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'guest-fee-modal') closeGuestFeeModal();
 });
 
 // Fin du fichier app.js

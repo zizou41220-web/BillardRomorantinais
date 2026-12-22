@@ -26,7 +26,15 @@ async function run() {
     emailList = ["billardclubromo41@gmail.com"];
   }
 
-  allDrinks.sort((a, b) => a.name.localeCompare(b.name));
+  const stockManagedDrinks = allDrinks.filter(d => {
+    if (d.visible === false || d.archived === true) return false;
+    if (d.stock === null || d.stock === undefined) return false;
+    if (d.category === 'invite' || String(d.icon || '').startsWith('guest-fee:')) return false;
+    if (/adh[eé]sion|abonnement/i.test(d.name || '')) return false;
+    return true;
+  });
+
+  stockManagedDrinks.sort((a, b) => a.name.localeCompare(b.name));
   let alertList = "";
   let globalStock = "";
   let hasAlerts = false;
@@ -34,12 +42,12 @@ async function run() {
   let alertsAtThreshold = [];
   let alertsBelowThreshold = [];
 
-  allDrinks.forEach(d => {
+  stockManagedDrinks.forEach(d => {
     const stock = d.stock || 0;
     const threshold = d.alert_threshold || 0;
     const nomBoisson = d.name.padEnd(25, ' ');
     const icon = (stock <= threshold) ? '🚨' : '✅';
-    
+
     globalStock += `${icon} ${nomBoisson} : ${stock}\n`;
 
     if (stock <= threshold) {

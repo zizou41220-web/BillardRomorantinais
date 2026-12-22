@@ -43,7 +43,14 @@
     return h === 'localhost' || h === '127.0.0.1' || window.location.protocol === 'file:';
   }
 
+  function isGuestFeeItem(d) {
+    if (!d) return false;
+    try { if (typeof window.isGuestFee === 'function') return window.isGuestFee(d); } catch (e) { /* ignore */ }
+    return d.category === 'invite' || String(d.icon || '').startsWith('guest-fee:');
+  }
+
   function catOf(d) {
+    if (isGuestFeeItem(d)) return 'invite';
     try { if (typeof getItemCategory === 'function') return getItemCategory(d); } catch (e) { /* ignore */ }
     return d.category === 'billard' ? 'billard' : 'bar';
   }
@@ -59,6 +66,7 @@
       if (!drinksRes.error && drinksRes.data) {
         menuDrinks = drinksRes.data.filter(d => {
           if (d.visible === false || d.archived) return false;
+          if (isGuestFeeItem(d)) return false;
           const n = (d.name || '').toLowerCase();
           if (n.includes('adhésion') || n.includes('adhesion') || n.includes('abonnement')) return false;
           return catOf(d) !== 'billard';

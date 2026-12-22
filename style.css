@@ -4029,3 +4029,96 @@ body.mode-cartesien .status-pill {
   pointer-events: none;
   user-select: none;
 }
+
+/* ==========================================================================
+   PARTICIPATION INVITÉ (MEMBRES & ADMIN)
+   ========================================================================== */
+.guest-fees-info-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem 1.15rem;
+  margin-bottom: 1.25rem;
+  border-radius: 12px;
+  background: rgba(229, 179, 65, 0.08);
+  border: 1px solid rgba(229, 179, 65, 0.28);
+  color: var(--text-main);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.guest-fees-card {
+  border-color: rgba(229, 179, 65, 0.28);
+}
+
+.guest-fee-tile {
+  border-color: rgba(229, 179, 65, 0.28);
+  background: linear-gradient(145deg, rgba(229, 179, 65, 0.08), rgba(255, 255, 255, 0.03));
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.guest-fee-tile:hover {
+  border-color: var(--accent-gold);
+  box-shadow: 0 8px 20px rgba(229, 179, 65, 0.16);
+  transform: translateY(-2px);
+}
+
+.guest-fee-tile i,
+.guest-fee-tile svg {
+  color: var(--accent-gold);
+}
+
+.guest-fee-tile .drink-price {
+  background: rgba(229, 179, 65, 0.18);
+  color: var(--accent-gold);
+  border: 1px solid rgba(229, 179, 65, 0.4);
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.guest-fee-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.guest-fee-preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid rgba(229, 179, 65, 0.4);
+  background: rgba(229, 179, 65, 0.1);
+  color: var(--accent-gold);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.guest-fee-preset-chip:hover {
+  background: rgba(229, 179, 65, 0.24);
+  border-color: var(--accent-gold);
+  color: #ffffff;
+}
+
+.guest-fee-empty-state {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 2rem 1rem;
+  color: var(--text-muted);
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.02);
+  font-size: 0.92rem;
+}
+
+@media (max-width: 420px) {
+  .mobile-nav-item {
+    min-width: 48px;
+    padding: 0.35rem 0.35rem;
+  }
+}
