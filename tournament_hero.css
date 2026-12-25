@@ -157,3 +157,44 @@
     border-color: rgba(229, 179, 65, 0.6) !important;
     transform: translateY(-2px);
 }
+
+/* Adaptation mobile : bannière Consommations Club centrée et sans troncature */
+@media (max-width: 768px) {
+    #section-management .module-header.management-hero-header {
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        min-height: auto;
+        padding: 1.5rem 1.15rem;
+        gap: 1rem;
+    }
+
+    #section-management .module-header.management-hero-header .hero-content {
+        width: 100%;
+        min-width: 0;
+        text-align: center;
+    }
+
+    #section-management .module-header.management-hero-header h2 {
+        font-size: 1.65rem;
+        line-height: 1.2;
+        word-break: break-word;
+    }
+
+    #section-management .module-header.management-hero-header .hero-subtitle {
+        font-size: 0.92rem;
+        margin-top: 0.35rem;
+        line-height: 1.4;
+    }
+
+    #section-management .module-header.management-hero-header .quick-stats {
+        justify-content: center;
+        padding-right: 0;
+        width: 100%;
+    }
+
+    #section-management .module-header.management-hero-header .stat-item {
+        align-items: center;
+    }
+}

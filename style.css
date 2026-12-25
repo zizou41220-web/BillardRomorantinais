@@ -4303,3 +4303,43 @@ body.mode-cartesien .status-pill {
 .club-confirm-btn-ok:active {
   transform: scale(0.97);
 }
+
+/* Adaptation mobile : bannière Participation Invité centrée */
+@media (max-width: 768px) {
+  #section-guest-fees .module-header.guest-fees-hero-header {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 1.5rem 1.15rem;
+    gap: 1rem;
+  }
+
+  #section-guest-fees .module-header.guest-fees-hero-header .hero-content {
+    width: 100%;
+    min-width: 0;
+    text-align: center;
+  }
+
+  #section-guest-fees .module-header.guest-fees-hero-header h2 {
+    font-size: 1.55rem;
+    line-height: 1.2;
+    word-break: break-word;
+  }
+
+  #section-guest-fees .module-header.guest-fees-hero-header .hero-subtitle {
+    font-size: 0.92rem;
+    margin-top: 0.35rem;
+    line-height: 1.4;
+  }
+
+  #section-guest-fees .module-header.guest-fees-hero-header .quick-stats {
+    justify-content: center;
+    padding-right: 0;
+    width: 100%;
+  }
+
+  #section-guest-fees .module-header.guest-fees-hero-header .stat-item {
+    align-items: center;
+  }
+}
