@@ -88,32 +88,8 @@ function updateTopBarUserProfile() {
       avatarContainer.innerHTML = `<span class="avatar-initials">${escapeHtml(getUserInitials(fullName))}</span>`;
     }
   }
-  updateMemberHomeDashboard();
 }
 window.updateTopBarUserProfile = updateTopBarUserProfile;
-
-function updateMemberHomeDashboard() {
-  const homeSection = document.getElementById('section-home');
-  const dash = document.getElementById('member-home-dashboard');
-  if (!homeSection || !dash) return;
-
-  const role = (currentUser?.profile?.role || 'member').trim().toLowerCase();
-  const isSimpleMember = Boolean(currentUser) && role !== 'admin';
-
-  homeSection.classList.toggle('member-home-mode', isSimpleMember);
-  dash.classList.toggle('hidden', !isSimpleMember);
-
-  if (isSimpleMember) {
-    const nameEl = document.getElementById('member-home-name');
-    if (nameEl) {
-      const fullName = (currentUser.profile?.full_name || 'Membre').trim();
-      const firstName = fullName.split(/\s+/)[0] || 'Membre';
-      nameEl.textContent = firstName;
-    }
-    if (typeof lucide !== 'undefined') lucide.createIcons();
-  }
-}
-window.updateMemberHomeDashboard = updateMemberHomeDashboard;
 
 function clubConfirm(message, options = {}) {
   const modal = document.getElementById('club-confirm-modal');
@@ -1409,8 +1385,6 @@ function applyRoleAccessControl() {
       switchSection('home');
     }
   }
-
-  updateMemberHomeDashboard();
 }
 
 function showInactivityCountdownModal() {
@@ -3727,31 +3701,6 @@ function updateSoldeDisplay() {
       guestBalanceEl.className = 'value';
       guestBalanceEl.style.color = 'var(--text-muted)';
       if (guestBalanceLabel) guestBalanceLabel.textContent = "Ardoise Totale";
-    }
-  }
-
-  // Synchronisation du solde propre du membre connecté sur l'accueil membre simple
-  const homeBalanceEl = document.getElementById('home-mem-balance');
-  const homeBalanceSub = document.getElementById('home-mem-balance-sub');
-  const homeBalanceIcon = document.getElementById('home-mem-balance-icon');
-  if (homeBalanceEl) {
-    const ownCredit = parseFloat(currentUser.profile?.credit_balance) || 0;
-    const ownBalance = parseFloat(currentUser.balance) || 0;
-    if (ownCredit > 0) {
-      homeBalanceEl.textContent = `+${ownCredit.toFixed(2).replace('.', ',')} €`;
-      homeBalanceEl.style.color = '#34d399';
-      if (homeBalanceSub) homeBalanceSub.textContent = "Crédit prépayé dispo";
-      if (homeBalanceIcon) homeBalanceIcon.className = 'member-home-card-icon is-credit';
-    } else if (ownBalance > 0) {
-      homeBalanceEl.textContent = `-${ownBalance.toFixed(2).replace('.', ',')} €`;
-      homeBalanceEl.style.color = '#f87171';
-      if (homeBalanceSub) homeBalanceSub.textContent = "Ardoise en cours";
-      if (homeBalanceIcon) homeBalanceIcon.className = 'member-home-card-icon is-debt';
-    } else {
-      homeBalanceEl.textContent = "0,00 €";
-      homeBalanceEl.style.color = 'var(--text-muted)';
-      if (homeBalanceSub) homeBalanceSub.textContent = "Compte à jour";
-      if (homeBalanceIcon) homeBalanceIcon.className = 'member-home-card-icon is-neutral';
     }
   }
 }
