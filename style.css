@@ -150,6 +150,7 @@
     align-items: center;
     justify-content: center;
     background-image:
+        linear-gradient(155deg, rgba(109, 192, 255, 0.32) 0%, transparent 50%, rgba(10, 37, 64, 0.22) 100%),
         radial-gradient(at 0% 0%, rgba(229, 179, 65, 0.4) 0px, transparent 50%),
         radial-gradient(at 100% 100%, rgba(10, 37, 64, 0.3) 0px, transparent 50%);
 }
@@ -226,6 +227,7 @@ body {
     font-family: 'Outfit', sans-serif;
     background-color: var(--bg-main);
     background-image:
+        linear-gradient(155deg, rgba(109, 192, 255, 0.32) 0%, transparent 50%, rgba(10, 37, 64, 0.22) 100%),
         radial-gradient(at 0% 0%, rgba(229, 179, 65, 0.4) 0px, transparent 50%),
         radial-gradient(at 100% 100%, rgba(10, 37, 64, 0.3) 0px, transparent 50%);
     background-attachment: fixed;
@@ -525,13 +527,13 @@ h3 {
 }
 
 .card {
-    background: var(--panel);
+    background: linear-gradient(180deg, rgba(14, 46, 79, 0.90) 0%, rgba(10, 37, 64, 0.86) 100%);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     padding: 2rem;
     border-radius: var(--radius);
     border: 1px solid var(--border);
-    box-shadow: var(--shadow);
+    box-shadow: inset 0 1px 0 rgba(229, 179, 65, 0.35), var(--shadow);
 }
 
 .card h3 {
@@ -703,23 +705,23 @@ h3 {
 }
 
 .drink-item {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid var(--border);
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
+    border: 1px solid rgba(229, 179, 65, 0.24);
     border-radius: 16px;
-    padding: 1.8rem 1rem;
+    padding: 1.45rem 1rem;
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
     gap: 0.8rem;
     cursor: pointer;
-    transition: all 0.3s;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .drink-item:hover {
-    transform: translateY(-5px);
+    transform: translateY(-4px);
     border-color: var(--accent-gold);
-    box-shadow: var(--shadow);
+    box-shadow: 0 10px 22px rgba(229, 179, 65, 0.18);
 }
 
 .drink-item i,
@@ -737,12 +739,23 @@ h3 {
     padding: 4px;
     border-radius: 12px;
     border: 2px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    transition: transform 0.22s ease;
+}
+
+.drink-item:hover img.drink-image {
+    transform: scale(1.04);
 }
 
 .drink-item .drink-price {
+    margin-top: auto;
     font-weight: 700;
     color: var(--accent-gold);
-    font-size: 1.1rem;
+    font-size: 0.98rem;
+    background: rgba(229, 179, 65, 0.18);
+    border: 1px solid rgba(229, 179, 65, 0.42);
+    padding: 0.18rem 0.65rem;
+    border-radius: 999px;
 }
 
 /* Tables */
@@ -3629,6 +3642,7 @@ body.mode-cartesien .status-pill {
   overflow: hidden;
 }
 .caisse-product-price {
+  margin-top: auto;
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--accent-gold);
@@ -4121,4 +4135,171 @@ body.mode-cartesien .status-pill {
     min-width: 48px;
     padding: 0.35rem 0.35rem;
   }
+}
+
+/* ==========================================================================
+   TUILES MOBILE COMPACTES (PROPOSITION 3)
+   ========================================================================== */
+@media (max-width: 600px) {
+  .drink-grid {
+    grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
+    gap: 0.75rem;
+  }
+
+  .drink-item {
+    padding: 1.1rem 0.75rem;
+    gap: 0.6rem;
+  }
+}
+
+/* ==========================================================================
+   TOP-BAR MODERNISÉE & MODALE DE CONFIRMATION CLUB (PROPOSITION 5)
+   ========================================================================== */
+.user-profile-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+  line-height: 1.15;
+}
+
+.user-role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(229, 179, 65, 0.18);
+  color: var(--accent-gold);
+  border: 1px solid rgba(229, 179, 65, 0.45);
+}
+
+.user-profile .avatar {
+  border-radius: 50%;
+  background: linear-gradient(135deg, #163d66 0%, #0a2540 100%);
+  border: 2px solid var(--accent-gold);
+  color: var(--accent-gold);
+  box-shadow: 0 0 0 3px rgba(229, 179, 65, 0.22);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.user-profile .avatar .avatar-initials {
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--accent-gold);
+  user-select: none;
+}
+
+.club-confirm-card {
+  max-width: 440px;
+  padding: 1.65rem 1.75rem;
+  background: linear-gradient(180deg, rgba(14, 46, 79, 0.96) 0%, rgba(8, 31, 54, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(229, 179, 65, 0.45), 0 24px 60px rgba(0, 0, 0, 0.55);
+  color: var(--text-main);
+}
+
+.club-confirm-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.95rem;
+}
+
+.club-confirm-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(229, 179, 65, 0.16);
+  color: var(--accent-gold);
+  border: 1px solid rgba(229, 179, 65, 0.4);
+}
+
+.club-confirm-icon.is-danger {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.club-confirm-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.club-confirm-title {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0 0 0.45rem;
+}
+
+.club-confirm-message {
+  font-size: 0.92rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  white-space: pre-line;
+  margin: 0;
+  word-break: break-word;
+}
+
+.club-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-top: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.club-confirm-btn-cancel,
+.club-confirm-btn-ok {
+  border-radius: 11px;
+  padding: 0.62rem 1.15rem;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.club-confirm-btn-cancel {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.club-confirm-btn-cancel:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.club-confirm-btn-ok {
+  background: linear-gradient(135deg, #f2c95d 0%, var(--accent-gold) 100%);
+  color: #0a2540;
+  border: 1px solid rgba(242, 201, 93, 0.8);
+  box-shadow: 0 4px 14px rgba(229, 179, 65, 0.35);
+}
+
+.club-confirm-btn-ok:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.club-confirm-btn-ok.club-confirm-btn-danger {
+  background: linear-gradient(135deg, #f87171 0%, #ef4444 100%);
+  color: #ffffff;
+  border-color: rgba(248, 113, 113, 0.8);
+  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+}
+
+.club-confirm-btn-cancel:active,
+.club-confirm-btn-ok:active {
+  transform: scale(0.97);
 }

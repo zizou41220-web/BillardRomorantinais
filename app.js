@@ -59,6 +59,100 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+function getUserInitials(name) {
+  const cleaned = String(name || '').trim();
+  if (!cleaned) return 'M';
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return cleaned.slice(0, 2).toUpperCase();
+}
+
+function updateTopBarUserProfile() {
+  const fullName = currentUser?.profile?.full_name || 'Membre';
+  const userNameEl = document.getElementById('user-name');
+  if (userNameEl) userNameEl.textContent = fullName;
+
+  const roleBadge = document.getElementById('user-role-badge');
+  if (roleBadge) {
+    const isAdmin = currentUser?.profile?.role === 'admin';
+    roleBadge.classList.toggle('hidden', !isAdmin);
+  }
+
+  const avatarContainer = document.querySelector('.user-profile .avatar');
+  if (avatarContainer) {
+    if (currentUser?.profile?.avatar_url) {
+      avatarContainer.innerHTML = `<img src="${escapeHtml(currentUser.profile.avatar_url)}" alt="" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">`;
+    } else {
+      avatarContainer.innerHTML = `<span class="avatar-initials">${escapeHtml(getUserInitials(fullName))}</span>`;
+    }
+  }
+}
+window.updateTopBarUserProfile = updateTopBarUserProfile;
+
+function clubConfirm(message, options = {}) {
+  const modal = document.getElementById('club-confirm-modal');
+  const titleEl = document.getElementById('club-confirm-title');
+  const msgEl = document.getElementById('club-confirm-message');
+  const iconEl = document.getElementById('club-confirm-icon');
+  const okBtn = document.getElementById('club-confirm-ok');
+  const cancelBtn = document.getElementById('club-confirm-cancel');
+
+  if (!modal || !okBtn || !cancelBtn || !msgEl) {
+    return Promise.resolve(window.confirm(String(message || '')));
+  }
+
+  const text = String(message || '');
+  const isDanger = options.danger !== undefined
+    ? Boolean(options.danger)
+    : /supprimer|annuler|effacer|remettre|⚠️|attention|déconnecter/i.test(text);
+
+  const defaultTitle = isDanger ? 'Confirmer l’action' : 'Confirmation';
+  if (titleEl) titleEl.textContent = options.title || defaultTitle;
+  msgEl.textContent = text;
+  okBtn.textContent = options.confirmText || 'Confirmer';
+  cancelBtn.textContent = options.cancelText || 'Annuler';
+
+  if (iconEl) iconEl.classList.toggle('is-danger', isDanger);
+  okBtn.classList.toggle('club-confirm-btn-danger', isDanger);
+
+  modal.classList.remove('hidden');
+  okBtn.focus();
+
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      modal.classList.add('hidden');
+      okBtn.removeEventListener('click', onOk);
+      cancelBtn.removeEventListener('click', onCancel);
+      modal.removeEventListener('click', onBackdrop);
+      document.removeEventListener('keydown', onKeyDown);
+      resolve(result);
+    };
+    const onOk = () => finish(true);
+    const onCancel = () => finish(false);
+    const onBackdrop = (e) => { if (e.target === modal) finish(false); };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        finish(false);
+      } else if (e.key === 'Enter' && document.activeElement !== cancelBtn) {
+        e.preventDefault();
+        finish(true);
+      }
+    };
+
+    okBtn.addEventListener('click', onOk);
+    cancelBtn.addEventListener('click', onCancel);
+    modal.addEventListener('click', onBackdrop);
+    document.addEventListener('keydown', onKeyDown);
+  });
+}
+window.clubConfirm = clubConfirm;
+
 function getItemCategory(drink) {
   if (!drink) return 'bar';
   if (isGuestFee(drink)) return 'invite';
@@ -1363,7 +1457,7 @@ function initNavigation() {
   const logoutBtn = document.getElementById('btn-logout');
   if (logoutBtn) {
     logoutBtn.addEventListener('click', async () => {
-      if (confirm("Voulez-vous vraiment vous déconnecter ?")) {
+      if (await clubConfirm("Voulez-vous vraiment vous déconnecter ?", { title: "Déconnexion", confirmText: "Se déconnecter", danger: true })) {
         toggleLoading(true);
         const { error } = await supabaseClient.auth.signOut();
         toggleLoading(false);
@@ -2126,7 +2220,7 @@ async function deleteCaisseVisitor(visitorId) {
     return;
   }
 
-  if (!confirm(`Supprimer le visiteur "${v.full_name}" de la liste ?\n\n(Ses consommations déjà payées restent conservées dans les statistiques du club.)`)) {
+  if (!await clubConfirm(`Supprimer le visiteur "${v.full_name}" de la liste ?\n\n(Ses consommations déjà payées restent conservées dans les statistiques du club.)`)) {
     return;
   }
 
@@ -2183,7 +2277,7 @@ async function clearAllPaidVisitors() {
     ? `Supprimer les ${paidVisitors.length} visiteur(s) dont l'ardoise est payée (0,00 €) ?\n\n(${unpaidCount} visiteur(s) avec une ardoise impayée seront conservés.)`
     : `Supprimer tous les visiteurs soldés (${paidVisitors.length}) de la liste ?\n\n(Leurs consommations déjà payées restent conservées dans les statistiques.)`;
 
-  if (!confirm(msg)) return;
+  if (!await clubConfirm(msg)) return;
 
   try {
     const ids = paidVisitors.map(v => v.id);
@@ -2468,9 +2562,9 @@ function changeCaisseQty(drinkId, delta) {
   updateCaisseTicketUI();
 }
 
-function resetCaisseCart(silent = false) {
+async function resetCaisseCart(silent = false) {
   if (!silent && caisseCart.size > 0) {
-    if (!confirm("⚠️ Attention : la commande en cours va être annulée et le ticket sera remis à zéro.\n\nConfirmez-vous la réinitialisation ?")) {
+    if (!await clubConfirm("⚠️ Attention : la commande en cours va être annulée et le ticket sera remis à zéro.\n\nConfirmez-vous la réinitialisation ?")) {
       return;
     }
   }
@@ -2677,7 +2771,7 @@ async function clearCaisseVisitorArdoise() {
   if (!caisseSelectedVisitor) return;
   const v = caisseSelectedVisitor;
   const amountStr = (v.balance || 0).toFixed(2).replace('.', ',');
-  if (!confirm(`Confirmez-vous le règlement et la remise à zéro de l'ardoise du visiteur ${v.full_name} (${amountStr} €) ?`)) return;
+  if (!await clubConfirm(`Confirmez-vous le règlement et la remise à zéro de l'ardoise du visiteur ${v.full_name} (${amountStr} €) ?`)) return;
 
   show('loading');
   const payload = {
@@ -2923,7 +3017,7 @@ async function submitCaisseOrder(paymentMode = 'auto') {
     }
   }
 
-  if (!confirm(confirmMessage)) return;
+  if (!await clubConfirm(confirmMessage)) return;
 
   const adminName = currentUser ? (currentUser.full_name || currentUser.profile?.full_name || currentUser.email) : 'Admin';
   toggleLoading(true);
@@ -3332,6 +3426,8 @@ async function loadAppData() {
       }
     }
 
+    updateTopBarUserProfile();
+
     // Vérification de validité de l'abonnement pour les membres simples
     const role = currentUser.profile?.role || 'member';
 
@@ -3652,18 +3748,7 @@ function renderManagementUI() {
       : "Ardoise en attente";
   }
 
-  document.getElementById('user-name').textContent = currentUser.profile?.full_name || 'Membre';
-
-
-  // Mettre à jour l'avatar de la top-bar
-  const avatarContainer = document.querySelector('.user-profile .avatar');
-  if (avatarContainer) {
-    if (currentUser.profile?.avatar_url) {
-      avatarContainer.innerHTML = `<img src="${currentUser.profile.avatar_url}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">`;
-    } else {
-      avatarContainer.innerHTML = `<i data-lucide="user"></i>`;
-    }
-  }
+  updateTopBarUserProfile();
 
   updateSoldeDisplay();
 
@@ -4315,7 +4400,7 @@ async function toggleDrinkArchived(drinkId, shouldArchive) {
   const msg = shouldArchive
     ? `Désactiver "${name}" ?\n\nIl ne sera plus visible dans la Caisse Bar, le Menu QR Code ni Consommations Club (vous pourrez le réactiver à tout moment).`
     : `Réactiver "${name}" ?\n\nIl redeviendra visible dans la Caisse Bar, le Menu QR Code et Consommations Club.`;
-  if (!confirm(msg)) return;
+  if (!await clubConfirm(msg)) return;
 
   show('loading');
   const { error } = await supabaseClient
@@ -4338,14 +4423,14 @@ async function toggleDrinkArchived(drinkId, shouldArchive) {
 window.toggleDrinkArchived = toggleDrinkArchived;
 
 async function deletePendingImport(id) {
-  if (!confirm("Supprimer cet import ? Le membre ne pourra plus récupérer son abonnement automatiquement à la création de son compte.")) return;
+  if (!await clubConfirm("Supprimer cet import ? Le membre ne pourra plus récupérer son abonnement automatiquement à la création de son compte.")) return;
   const { error } = await supabaseClient.from('imported_members').delete().eq('id', id);
   if (error) alert("Erreur: " + error.message);
   else loadAdminData();
 }
 
 async function deleteProfile(id) {
-  if (!confirm("Supprimer ce profil membre ? Attention: cela ne supprime pas son compte Auth s'il existe, mais il perdra tout son historique et son rôle.")) return;
+  if (!await clubConfirm("Supprimer ce profil membre ? Attention: cela ne supprime pas son compte Auth s'il existe, mais il perdra tout son historique et son rôle.")) return;
   const { error } = await supabaseClient.from('profiles').delete().eq('id', id);
   if (error) alert("Erreur: " + error.message);
   else loadAdminData();
@@ -4398,7 +4483,7 @@ async function toggleAdminRole(profileId, currentRole) {
   const newRole = currentRole === 'admin' ? 'member' : 'admin';
   const actionText = newRole === 'admin' ? 'promouvoir ce membre comme Administrateur' : 'rétrograder cet administrateur en membre simple';
 
-  if (!confirm(`Voulez-vous vraiment ${actionText} ?`)) return;
+  if (!await clubConfirm(`Voulez-vous vraiment ${actionText} ?`)) return;
 
   show('loading');
   const { error } = await supabaseClient
@@ -4426,7 +4511,7 @@ window.togglePendingAdminRole = async function (id, currentRole) {
   const newRole = currentRole === 'admin' ? 'member' : 'admin';
   const actionText = newRole === 'admin' ? 'pré-configurer ce membre comme Administrateur' : 'annuler la pré-configuration Administrateur';
 
-  if (!confirm(`Voulez-vous vraiment ${actionText} ?`)) return;
+  if (!await clubConfirm(`Voulez-vous vraiment ${actionText} ?`)) return;
 
   show('loading');
   const { error } = await supabaseClient
@@ -4994,7 +5079,7 @@ window.resetMemberCreditToZero = async function () {
     return;
   }
 
-  const confirmReset = confirm(`Êtes-vous sûr de vouloir remettre le crédit de ${memberName} à 0.00 € (effacer les ${oldCredit.toFixed(2)} €) ?`);
+  const confirmReset = await clubConfirm(`Êtes-vous sûr de vouloir remettre le crédit de ${memberName} à 0.00 € (effacer les ${oldCredit.toFixed(2)} €) ?`);
   if (!confirmReset) return;
 
   toggleLoading(true);
@@ -5062,7 +5147,7 @@ if (btnSubmitCredit) {
     const noteInput = document.getElementById('credit-note-input');
     const noteVal = noteInput ? noteInput.value.trim() : '';
 
-    const confirmCredit = confirm(
+    const confirmCredit = await clubConfirm(
       `Confirmez-vous l'ajout d'un crédit de ${amountVal.toFixed(2).replace('.', ',')} € (${paymentMethod}) sur le compte de ${activeCreditMember.name} ?`
     );
     if (!confirmCredit) return;
@@ -5211,7 +5296,7 @@ async function clearMemberBalance(memberId, memberName = '', amountStr = '') {
     : (resolvedName
       ? `Marquer TOUTE l'ardoise comme payée pour ${resolvedName} ?`
       : "Marquer TOUTE l'ardoise comme payée pour ce membre ?");
-  if (!confirm(confirmMsg)) return;
+  if (!await clubConfirm(confirmMsg)) return;
 
   show('loading');
 
@@ -5624,7 +5709,7 @@ async function deleteCurrentConsumption() {
     return;
   }
 
-  if (!confirm("Voulez-vous vraiment ANNULER et SUPPRIMER cette consommation ?\nLe stock sera réintégré et la suppression sera validée.")) {
+  if (!await clubConfirm("Voulez-vous vraiment ANNULER et SUPPRIMER cette consommation ?\nLe stock sera réintégré et la suppression sera validée.")) {
     return;
   }
 
@@ -5838,7 +5923,7 @@ document.getElementById('save-drink-btn')?.addEventListener('click', async () =>
 async function deleteDrink(id) {
   const drink = (drinks || []).find(d => String(d.id) === String(id));
   const name = drink ? drink.name : 'cet article';
-  if (!confirm(`Masquer et retirer "${name}" de la liste ?\n\nL'article sera rendu invisible dans l'application (visible = false), mais conservé en base pour que vos bilans CSV et statistiques gardent toujours son nom.`)) return;
+  if (!await clubConfirm(`Masquer et retirer "${name}" de la liste ?\n\nL'article sera rendu invisible dans l'application (visible = false), mais conservé en base pour que vos bilans CSV et statistiques gardent toujours son nom.`)) return;
 
   show('loading');
   const { error } = await supabaseClient
@@ -5912,7 +5997,7 @@ document.getElementById('save-subtype-btn')?.addEventListener('click', async () 
 });
 
 async function deleteSubType(id) {
-  if (!confirm("Supprimer ce type d'abonnement ? ATTENTION: Cela peut impacter les abonnements en cours.")) return;
+  if (!await clubConfirm("Supprimer ce type d'abonnement ? ATTENTION: Cela peut impacter les abonnements en cours.")) return;
   const { error } = await supabaseClient.from('subscription_types').delete().eq('id', id);
   if (error) alert("Erreur: " + error.message);
   else loadAdminData();
@@ -6386,7 +6471,7 @@ async function toggleGuestFeeArchived(id, shouldArchive) {
   const msg = shouldArchive
     ? `Désactiver "${name}" ?\n\nIl ne sera plus proposé aux membres dans Participation Invité (réactivable à tout moment).`
     : `Réactiver "${name}" ?\n\nIl redeviendra visible pour tous les membres dans Participation Invité.`;
-  if (!confirm(msg)) return;
+  if (!await clubConfirm(msg)) return;
 
   show('loading');
   const { error } = await supabaseClient.from('drinks').update({ archived: shouldArchive }).eq('id', id);
@@ -6407,7 +6492,7 @@ window.toggleGuestFeeArchived = toggleGuestFeeArchived;
 async function deleteGuestFee(id) {
   const item = (drinks || []).find(d => String(d.id) === String(id));
   const name = item ? item.name : 'ce forfait';
-  if (!confirm(`Supprimer "${name}" ?\n\nIl sera masqué de l'application mais conservé en base pour préserver l'historique des statistiques et exports CSV.`)) return;
+  if (!await clubConfirm(`Supprimer "${name}" ?\n\nIl sera masqué de l'application mais conservé en base pour préserver l'historique des statistiques et exports CSV.`)) return;
 
   show('loading');
   const { error } = await supabaseClient.from('drinks').update({ visible: false, archived: true }).eq('id', id);

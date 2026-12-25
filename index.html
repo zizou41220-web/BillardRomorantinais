@@ -40,7 +40,7 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="style.css?v=2.6.0">
+  <link rel="stylesheet" href="style.css?v=2.6.2">
   <link rel="stylesheet" href="vie.css?v=1.3">
   <link rel="stylesheet" href="stats.css?v=1.2">
   <link rel="stylesheet" href="menu.css?v=1.3">
@@ -238,7 +238,7 @@
           <i data-lucide="log-out" style="width: 14px; height: 14px;"></i> Se déconnecter
         </button>
         <div style="text-align: center; margin-top: 1rem; font-size: 0.75rem; color: rgba(255, 255, 255, 0.3);">
-          v2.8.12
+          v2.8.14
         </div>
       </div>
     </nav>
@@ -279,11 +279,14 @@
             <img src="Logo.jpg" alt="BC41" onerror="this.style.display='none'">
           </div>
           <span class="mobile-title">Billard Blackball Romorantinais <span
-              style="font-size:0.65rem; color:var(--text-muted); font-weight:normal;">v2.8.12</span></span>
+              style="font-size:0.65rem; color:var(--text-muted); font-weight:normal;">v2.8.14</span></span>
         </div>
 
         <div class="user-profile">
-          <span id="user-name">Chargement...</span>
+          <div class="user-profile-meta">
+            <span id="user-name">Chargement...</span>
+            <span id="user-role-badge" class="user-role-badge hidden">ADMIN</span>
+          </div>
           <div class="avatar"><i data-lucide="user"></i></div>
         </div>
       </header>
@@ -2143,6 +2146,31 @@
     </div>
   </div>
 
+  <!-- Modale de Confirmation Club (remplace confirm() navigateur) -->
+  <div id="club-confirm-modal" class="modal hidden" style="z-index: 10050;">
+    <div class="modal-content club-confirm-card" role="dialog" aria-modal="true" aria-labelledby="club-confirm-title"
+      aria-describedby="club-confirm-message">
+      <div class="club-confirm-header">
+        <div id="club-confirm-icon" class="club-confirm-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+        </div>
+        <div class="club-confirm-body">
+          <h3 id="club-confirm-title" class="club-confirm-title">Confirmation</h3>
+          <p id="club-confirm-message" class="club-confirm-message"></p>
+        </div>
+      </div>
+      <div class="club-confirm-actions">
+        <button type="button" id="club-confirm-cancel" class="club-confirm-btn-cancel">Annuler</button>
+        <button type="button" id="club-confirm-ok" class="club-confirm-btn-ok">Confirmer</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modale de Compte à Rebours d'Inactivité -->
   <div id="inactivity-countdown-modal" class="modal-overlay hidden">
     <div class="modal-card inactivity-modal-card">
@@ -2163,7 +2191,7 @@
     src="https://connect.facebook.net/fr_FR/sdk.js#xfbml=1&version=v17.0"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="tournaments.js?v=2.4.8" defer></script>
-  <script src="app.js?v=2.9.51" defer></script>
+  <script src="app.js?v=2.9.52" defer></script>
   <script src="vie.js?v=1.5" defer></script>
   <script src="stats.js?v=1.6" defer></script>
   <script src="menu.js?v=1.8" defer></script>
